@@ -21,7 +21,7 @@ jobs:
           go-version-file: go.mod
       - uses: hashicorp/setup-packer@ce93c3c08a6c2ff2275bf4b54ff0d9a75f6c9789 # v3
       - name: Set up msys2
-        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
         with:
           msystem: UCRT64
           install: make tar zip unzip mingw-w64-ucrt-x86_64-jq
