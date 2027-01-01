@@ -17,20 +17,7 @@ You need Go 1.21 or later, which downloads the version in `go.mod`, plus `static
 
 ## Code rules
 
-- **No comments except documentation (I19).** Every Go function and method gets a doc comment in this format, checked by `cmd/doccheck`:
-
-  ```go
-  // Classify maps detected OS facts to a supported release.
-  //
-  // Returns:
-  //   - Release: The classified release.
-  //   - error: The OS is not supported.
-  //
-  // Author: Lars Krogh
-  // Version: 1.0.0
-  ```
-
-  Every PowerShell script and function gets comment-based help with `.SYNOPSIS`, `.DESCRIPTION`, `.PARAMETER`, `.EXAMPLE`, `.OUTPUTS` and `.NOTES` (`Author`, `Version`). Keep the existing author and raise the version when behavior changes.
+- **Document what a reader needs (I19).** Packages and exported Go symbols get a doc comment, and PowerShell scripts get comment-based help. Other comments say why, not what. Raise the script-level `Version` when a script's behavior changes.
 - **Decisions belong in Go (I14).** Guest scripts only detect, read and write state.
 - PowerShell files are ASCII with CRLF line endings. `guest_test.go` checks this.
 - Run `make generate` after changing a `mapstructure` field in `provisioner/config.go`.
