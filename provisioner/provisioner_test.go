@@ -410,6 +410,10 @@ func TestProvisionStopsWhenWinRMIsUnknown(t *testing.T) {
 	if g.count("Apply") != 0 || g.count("WriteJournal") != 0 {
 		t.Errorf("the guest was changed: %v", g.actions)
 	}
+	servicesOnly := map[string]any{"profile": "custom", "include": []string{"services.server_consumer"}}
+	if _, err := provision(t, g, servicesOnly); err == nil || !strings.Contains(err.Error(), "no changes were made") {
+		t.Errorf("only protected optimizations selected: error %v", err)
+	}
 	r, err := provision(t, g, map[string]any{"profile": "vdi", "dry_run": true})
 	if err != nil {
 		t.Fatal(err)

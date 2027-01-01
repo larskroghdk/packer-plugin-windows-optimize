@@ -82,6 +82,16 @@ func TestRestartTimeout(t *testing.T) {
 	}{
 		"never restarts": {func(context.Context) error { return nil }, "has not restarted yet"},
 		"probe hangs":    {func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }, "deadline exceeded"},
+		"probe hangs after the shutdown": {func() func(context.Context) error {
+			probes := 0
+			return func(ctx context.Context) error {
+				if probes++; probes == 1 {
+					return nil
+				}
+				<-ctx.Done()
+				return ctx.Err()
+			}
+		}(), "deadline exceeded"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

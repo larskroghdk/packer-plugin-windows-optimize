@@ -81,7 +81,9 @@ func (r *run) waitForRestart(ctx context.Context, previousBootTime string) error
 		if err == nil {
 			return waitCtx.Err()
 		}
-		if lastErr == nil || waitCtx.Err() == nil {
+		if lastErr != nil && waitCtx.Err() != nil {
+			lastErr = fmt.Errorf("%w; the last attempt did not finish: %w", lastErr, err)
+		} else {
 			lastErr = err
 		}
 		select {

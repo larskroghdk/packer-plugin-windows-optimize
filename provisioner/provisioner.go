@@ -231,14 +231,14 @@ func (r *run) optimize(ctx context.Context) error {
 		r.plan.Count(plan.StatusCompliant), r.plan.Count(plan.StatusPending), len(pending),
 		r.plan.Count(plan.StatusSkipped), r.plan.Count(plan.StatusUnsupported), r.plan.Count(plan.StatusFailed)))
 	if r.cfg.DryRun {
-		r.warnUnknownWinRM(pending)
+		r.warnUnknownWinRM()
 		r.ui.Say("Dry run: no changes were made.")
 		return nil
 	}
+	if r.facts.WinRM == nil {
+		return errUnknownWinRM
+	}
 	if len(pending) > 0 {
-		if r.facts.WinRM == nil {
-			return errUnknownWinRM
-		}
 		if err := r.recordJournal(ctx, pending); err != nil {
 			return err
 		}
@@ -301,14 +301,14 @@ func (r *run) rollback(ctx context.Context) error {
 	r.rollbackPlan.Evaluate(states)
 	pending := r.rollbackPlan.Pending()
 	if r.cfg.DryRun {
-		r.warnUnknownWinRM(pending)
+		r.warnUnknownWinRM()
 		r.ui.Say(fmt.Sprintf("Dry run: %d changes would be restored; no changes were made.", len(pending)))
 		return nil
 	}
+	if r.facts.WinRM == nil {
+		return errUnknownWinRM
+	}
 	if len(pending) > 0 {
-		if r.facts.WinRM == nil {
-			return errUnknownWinRM
-		}
 		r.ui.Say(fmt.Sprintf("Restoring %d original values...", len(pending)))
 		results, after, err := r.applyAndInspect(ctx, pending)
 		if err != nil {
@@ -342,8 +342,8 @@ func (r *run) rollback(ctx context.Context) error {
 //
 // Author: Lars Krogh
 // Version: 1.0.0
-func (r *run) warnUnknownWinRM(pending []*plan.ChangeItem) {
-	if r.facts.WinRM == nil && len(pending) > 0 {
+func (r *run) warnUnknownWinRM() {
+	if r.facts.WinRM == nil {
 		r.warn("the WinRM configuration could not be read; a run without dry_run would stop here")
 	}
 }
