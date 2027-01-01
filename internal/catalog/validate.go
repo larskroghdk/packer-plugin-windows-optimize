@@ -112,10 +112,11 @@ func validateOptimization(o Optimization) []error {
 	targets := map[string]bool{}
 	for _, c := range o.Changes {
 		id := c.Target.ID()
-		if targets[id] {
+		key := strings.ToLower(id)
+		if targets[key] {
 			add("target %s is set twice", id)
 		}
-		targets[id] = true
+		targets[key] = true
 		if err := validateChange(c); err != nil {
 			add("%s: %v", id, err)
 		}
@@ -209,7 +210,7 @@ func checkSharedTargets(all []Optimization) []error {
 			}
 			for _, ca := range a.Changes {
 				for _, cb := range b.Changes {
-					if ca.Target.ID() == cb.Target.ID() {
+					if strings.EqualFold(ca.Target.ID(), cb.Target.ID()) {
 						errs = append(errs, fmt.Errorf("%s and %s both set %s on the same systems", a.ID, b.ID, ca.Target.ID()))
 					}
 				}

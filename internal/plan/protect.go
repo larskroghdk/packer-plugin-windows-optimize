@@ -77,6 +77,8 @@ var protectedRegistryValues = map[string]string{
 	`software\policies\microsoft\windows\windowsupdate\donotconnecttowindowsupdateinternetlocations`: "it cuts Windows Update off from Microsoft",
 }
 
+const servicesKeyPrefix = `system\currentcontrolset\services\`
+
 var protectedTaskPrefixes = []string{
 	`\microsoft\windows\windowsupdate\`,
 	`\microsoft\windows\updateorchestrator\`,
@@ -137,6 +139,10 @@ func ProtectStatic(c catalog.Change) string {
 		key := strings.ToLower(t.Path + `\` + t.Name)
 		if why, ok := protectedRegistryValues[key]; ok {
 			return fmt.Sprintf(`HKLM\%s\%s is protected: %s`, t.Path, t.Name, why)
+		}
+		name := strings.ToLower(t.Name)
+		if strings.HasPrefix(key, servicesKeyPrefix) && (name == "start" || name == "delayedautostart") {
+			return fmt.Sprintf(`HKLM\%s\%s is protected: a start type is only changed through a service change, which the service rules check`, t.Path, t.Name)
 		}
 		for _, prefix := range protectedRegistryPrefixes {
 			if strings.HasPrefix(key, prefix) {

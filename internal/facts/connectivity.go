@@ -37,7 +37,8 @@ func ParseProbe(data []byte) (*Probe, error) {
 
 // WinRMRegressions compares the WinRM configuration before a change with a
 // probe taken afterwards. A regression is a lost elevation, a stopped service,
-// a service no longer starting automatically, a missing or disabled listener,
+// a service that is disabled or no longer starts automatically, a missing or
+// disabled listener,
 // a disabled authentication method, or newly disallowed unencrypted traffic.
 // Additions are not regressions. When before is nil, only the probe error and
 // the elevation are checked.
@@ -65,12 +66,14 @@ func WinRMRegressions(before *WinRM, after *Probe) []string {
 	if !strings.EqualFold(a.ServiceStatus, "Running") {
 		out = append(out, "WinRM service status is "+a.ServiceStatus)
 	}
-	if strings.EqualFold(before.ServiceStart, "Automatic") && !strings.EqualFold(a.ServiceStart, "Automatic") {
+	lostAutomatic := strings.EqualFold(before.ServiceStart, "Automatic") && !strings.EqualFold(a.ServiceStart, "Automatic")
+	nowDisabled := !strings.EqualFold(before.ServiceStart, "Disabled") && strings.EqualFold(a.ServiceStart, "Disabled")
+	if lostAutomatic || nowDisabled {
 		out = append(out, "WinRM service start type changed to "+a.ServiceStart)
 	}
 	for _, l := range before.Listeners {
 		if l.Enabled && !hasListener(a.Listeners, l) {
-			out = append(out, fmt.Sprintf("WinRM %s listener on port %d is missing or disabled", l.Transport, l.Port))
+			out = append(out, fmt.Sprintf("WinRM %s listener on address %s port %d is missing or disabled", l.Transport, l.Address, l.Port))
 		}
 	}
 	auth := []struct {
@@ -95,13 +98,13 @@ func WinRMRegressions(before *WinRM, after *Probe) []string {
 }
 
 // hasListener reports whether listeners contains an enabled listener with the
-// transport and port of want.
+// transport, address and port of want.
 //
 // Author: Lars Krogh
 // Version: 1.0.0
 func hasListener(listeners []Listener, want Listener) bool {
 	for _, l := range listeners {
-		if strings.EqualFold(l.Transport, want.Transport) && l.Port == want.Port && l.Enabled {
+		if strings.EqualFold(l.Transport, want.Transport) && strings.EqualFold(l.Address, want.Address) && l.Port == want.Port && l.Enabled {
 			return true
 		}
 	}

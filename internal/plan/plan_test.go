@@ -329,6 +329,8 @@ func TestProtectStatic(t *testing.T) {
 		{Target: catalog.Target{Kind: catalog.KindRegistry, Path: `SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`, Name: "EnableLUA"}, Want: catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "0"}},
 		{Target: catalog.Target{Kind: catalog.KindRegistry, Path: `SOFTWARE\Policies\Microsoft\Windows Defender`, Name: "DisableAntiSpyware"}, Want: catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "1"}},
 		{Target: catalog.Target{Kind: catalog.KindRegistry, Path: `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters`, Name: "X"}, Want: catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "1"}},
+		{Target: catalog.Target{Kind: catalog.KindRegistry, Path: `SYSTEM\CurrentControlSet\Services\RpcSs`, Name: "Start"}, Want: catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "4"}},
+		{Target: catalog.Target{Kind: catalog.KindRegistry, Path: `SYSTEM\CurrentControlSet\Services\MapsBroker`, Name: "DelayedAutostart"}, Want: catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "1"}},
 		{Target: catalog.Target{Kind: catalog.KindScheduledTask, Path: `\Microsoft\Windows\WindowsUpdate\`, Name: "Scheduled Start"}, Want: catalog.Value{Present: true, Data: catalog.TaskDisabled}},
 		{Target: catalog.Target{Kind: catalog.KindScheduledTask, Path: `\`, Name: "packer-elevated-shell"}, Want: catalog.Value{Present: true, Data: catalog.TaskDisabled}},
 		{Target: catalog.Target{Kind: catalog.KindPowerSetting, Subgroup: catalog.SubgroupSleep, Setting: catalog.SettingStandbyIdle, PowerSource: "ac"}, Want: catalog.Value{Present: true, Data: "600"}},
@@ -341,6 +343,10 @@ func TestProtectStatic(t *testing.T) {
 	never := catalog.Change{Target: catalog.Target{Kind: catalog.KindPowerSetting, Subgroup: catalog.SubgroupSleep, Setting: catalog.SettingStandbyIdle, PowerSource: "ac"}, Want: catalog.Value{Present: true, Data: "0"}}
 	if why := ProtectStatic(never); why != "" {
 		t.Errorf("never sleeping is safe, got %q", why)
+	}
+	setting := catalog.Change{Target: catalog.Target{Kind: catalog.KindRegistry, Path: `SYSTEM\CurrentControlSet\Services\partmgr\Parameters`, Name: "SanPolicy"}, Want: catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "1"}}
+	if why := ProtectStatic(setting); why != "" {
+		t.Errorf("a driver parameter is not a start type, got %q", why)
 	}
 }
 
@@ -413,6 +419,11 @@ func TestEvaluateOutcomes(t *testing.T) {
 	p.Evaluate(states)
 	if it.Status != StatusFailed || len(p.Pending()) != 0 {
 		t.Errorf("inspection failure: %s with %d pending", it.Status, len(p.Pending()))
+	}
+	for _, c := range it.Changes[1:] {
+		if c.Status != ChangeSkipped {
+			t.Errorf("%s is %s after another change of the optimization failed, want skipped", c.ID(), c.Status)
+		}
 	}
 
 	p, it = build()

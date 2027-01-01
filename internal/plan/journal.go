@@ -208,16 +208,7 @@ func (r *Rollback) Restored() []*ChangeItem {
 // Version: 1.0.0
 func (r *Rollback) Reverify(current States, when string) {
 	for _, c := range r.Restored() {
-		st, ok := current.Get(c.ID())
-		switch {
-		case !ok:
-			c.Status, c.Reason = ChangeFailed, "could not be re-inspected "+when
-		case st.Error != nil:
-			c.Status, c.Reason = ChangeFailed, "re-inspection "+when+" failed: "+*st.Error
-		case Compare(c.Change, st) != Match:
-			c.After = &st
-			c.Status, c.Reason = ChangeFailed, "no longer at the original value "+when+": the value is "+st.String()
-		}
+		reverifyChange(c, current, when)
 	}
 }
 

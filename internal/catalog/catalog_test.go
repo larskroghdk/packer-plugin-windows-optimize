@@ -169,8 +169,13 @@ func TestValidateRejects(t *testing.T) {
 		"removal":             func(o *catalog.Optimization) { o.Changes[0].Want = catalog.Value{} },
 		"REG_BINARY":          func(o *catalog.Optimization) { o.Changes[0].Want.Type = "REG_BINARY" },
 		"duplicate target":    func(o *catalog.Optimization) { o.Changes = append(o.Changes, o.Changes[0]) },
-		"service start":       func(o *catalog.Optimization) { o.Changes[0] = serviceChange("Example", "boot") },
-		"task path":           func(o *catalog.Optimization) { o.Changes[0] = taskChange(`Microsoft\Windows`, "Task") },
+		"duplicate target in another case": func(o *catalog.Optimization) {
+			again := o.Changes[0]
+			again.Target.Name = strings.ToUpper(again.Target.Name)
+			o.Changes = append(o.Changes, again)
+		},
+		"service start": func(o *catalog.Optimization) { o.Changes[0] = serviceChange("Example", "boot") },
+		"task path":     func(o *catalog.Optimization) { o.Changes[0] = taskChange(`Microsoft\Windows`, "Task") },
 		"power scheme set": func(o *catalog.Optimization) {
 			o.Changes[0] = powerChange(catalog.SubgroupSleep, catalog.SettingStandbyIdle, "ac")
 			o.Changes[0].Target.Scheme = catalog.SchemeHighPerformance
@@ -203,6 +208,10 @@ func TestValidateSharedTargets(t *testing.T) {
 	a, b := validOptimization("telemetry.a"), validOptimization("telemetry.b")
 	if err := catalog.Validate([]catalog.Optimization{a, b}); err == nil {
 		t.Error("two optimizations on the same systems setting one target were accepted")
+	}
+	b.Changes[0].Target.Path = strings.ToUpper(b.Changes[0].Target.Path)
+	if err := catalog.Validate([]catalog.Optimization{a, b}); err == nil {
+		t.Error("the same registry target in another case was accepted")
 	}
 	b.Applies.Installations = []facts.Installation{facts.InstallationServerDesktop}
 	if err := catalog.Validate([]catalog.Optimization{a, b}); err != nil {

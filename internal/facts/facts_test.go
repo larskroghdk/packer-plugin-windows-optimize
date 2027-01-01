@@ -166,6 +166,23 @@ func TestWinRMRegressions(t *testing.T) {
 			t.Errorf("%s: no regression reported", name)
 		}
 	}
+	manual := healthyWinRM()
+	manual.ServiceStart = "Manual"
+	if got := WinRMRegressions(manual, probe(func(w *WinRM) { w.ServiceStart = "Manual" })); len(got) != 0 {
+		t.Errorf("an unchanged manual start reported as a regression: %v", got)
+	}
+	if got := WinRMRegressions(manual, probe(func(w *WinRM) { w.ServiceStart = "Disabled" })); len(got) != 1 {
+		t.Errorf("manual to disabled: %v, want one regression", got)
+	}
+	two := healthyWinRM()
+	two.Listeners = []Listener{
+		{Transport: "HTTP", Address: "IP:10.0.0.4", Port: 5985, Enabled: true},
+		{Transport: "HTTP", Address: "IP:127.0.0.1", Port: 5985, Enabled: true},
+	}
+	lost := probe(func(w *WinRM) { w.Listeners = two.Listeners[1:] })
+	if got := WinRMRegressions(two, lost); len(got) != 1 || !strings.Contains(got[0], "IP:10.0.0.4") {
+		t.Errorf("one of two listeners on a port lost: %v", got)
+	}
 	if got := WinRMRegressions(nil, &Probe{Session: Session{IsElevated: true}, BootTime: "x"}); len(got) != 0 {
 		t.Errorf("unknown baseline must only check elevation and errors, got %v", got)
 	}

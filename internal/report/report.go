@@ -6,6 +6,7 @@ package report
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/larskroghdk/packer-plugin-windows-optimize/internal/facts"
@@ -306,10 +307,11 @@ func (r *Report) JSON() ([]byte, error) {
 // Author: Lars Krogh
 // Version: 1.0.0
 func (r *Report) SummaryLines() []string {
-	lines := []string{
-		fmt.Sprintf("System:     %s (%s, %s, build %s)", r.System.Release, r.System.EditionID, r.System.Installation, r.System.Version),
-		fmt.Sprintf("Mode:       %s, profile %s", r.Mode, r.Profile),
+	mode := r.Mode
+	if r.Profile != "" {
+		mode += ", profile " + r.Profile
 	}
+	lines := []string{"System:     " + r.System.describe(), "Mode:       " + mode}
 	if r.Rollback != nil {
 		rb := r.Rollback
 		lines = append(lines, fmt.Sprintf("Rollback:   %d journal entries: %d restored, %d already original, %d not applicable, %d pending, %d failed",
@@ -341,6 +343,29 @@ func (r *Report) SummaryLines() []string {
 		lines = append(lines, "Warning:    "+w)
 	}
 	return lines
+}
+
+// describe returns the release, edition, installation type and build as one
+// line, without the parts that are unknown because detection failed or the
+// release is not supported.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func (s System) describe() string {
+	if s.ProductName == "" && s.Release == "" {
+		return "not detected"
+	}
+	name := s.Release
+	if name == "" {
+		name = s.ProductName
+	}
+	details := []string{}
+	for _, part := range []string{s.EditionID, s.Installation} {
+		if part != "" {
+			details = append(details, part)
+		}
+	}
+	return fmt.Sprintf("%s (%s)", name, strings.Join(append(details, "build "+s.Version), ", "))
 }
 
 // describe returns the reason shown for an optimization in the summary, or its

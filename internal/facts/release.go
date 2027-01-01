@@ -20,8 +20,8 @@ const (
 	firstWindows11     = 22000
 )
 
-// Release is the classified guest OS. Known is false for a build newer than
-// the release tables, which is supported but untested.
+// Release is the classified guest OS. Known is false for a build that is
+// not in the release tables, which is supported but untested.
 type Release struct {
 	Name         string
 	Installation Installation
@@ -48,8 +48,8 @@ var clientReleases = map[int]string{
 	26200: "Windows 11 version 25H2",
 }
 
-// Classify identifies the release and installation type of o. Builds newer
-// than the tables are accepted as unknown releases of the same family, so new
+// Classify identifies the release and installation type of o. Builds
+// missing from the tables are accepted as unknown releases of the same family, so new
 // feature updates keep working with the optimizations whose build range covers
 // them.
 //

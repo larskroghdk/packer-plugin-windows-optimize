@@ -131,8 +131,7 @@ func Build(all []catalog.Optimization, opts Options, release facts.Release, f *f
 // Version: 1.0.0
 func selection(o catalog.Optimization, opts Options) string {
 	for _, pattern := range opts.Include {
-		exact := strings.EqualFold(pattern, o.ID)
-		if exact || (o.Classification != catalog.ClassHighRisk && MatchPattern(pattern, o.ID)) {
+		if Includes(pattern, o) {
 			return "include " + pattern
 		}
 	}
@@ -143,6 +142,18 @@ func selection(o catalog.Optimization, opts Options) string {
 		return ""
 	}
 	return "profile " + string(opts.Profile)
+}
+
+// Includes reports whether the include pattern selects o. A high-risk
+// optimization is only selected by its exact ID, never by a wildcard.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func Includes(pattern string, o catalog.Optimization) bool {
+	if o.Classification == catalog.ClassHighRisk {
+		return strings.EqualFold(pattern, o.ID)
+	}
+	return MatchPattern(pattern, o.ID)
 }
 
 // targetScheme returns the power scheme that will be active after the plan is
@@ -215,6 +226,19 @@ func (it *Item) skip(why string) {
 	it.setChanges(ChangeSkipped, "the optimization was skipped")
 }
 
+// skipPendingChanges marks the changes that will not be applied because
+// another change of the optimization stopped it.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func (it *Item) skipPendingChanges() {
+	for _, c := range it.Changes {
+		if c.Status == ChangePending {
+			c.Status, c.Reason = ChangeSkipped, "the optimization was skipped"
+		}
+	}
+}
+
 // setChanges sets the status and reason of every change in the item.
 //
 // Author: Lars Krogh
@@ -258,14 +282,11 @@ func (p *Plan) Evaluate(states States) {
 		}
 		switch {
 		case it.countChanges(ChangeFailed) > 0:
+			it.skipPendingChanges()
 			it.Status, it.Reason = StatusFailed, "a target could not be inspected"
 		case it.countChanges(ChangeSkipped) > 0:
 			why := firstReason(it.Changes, ChangeSkipped)
-			for _, c := range it.Changes {
-				if c.Status == ChangePending {
-					c.Status, c.Reason = ChangeSkipped, "the optimization was skipped"
-				}
-			}
+			it.skipPendingChanges()
 			it.Status, it.Reason = StatusSkipped, why
 		case it.countChanges(ChangeNotApplicable) == len(it.Changes):
 			it.Status, it.Reason = StatusUnsupported, "none of its targets exist on this system"
@@ -432,20 +453,29 @@ func (p *Plan) Reverify(current States, when string) {
 			if c.Status != ChangeApplied && c.Status != ChangeCompliant {
 				continue
 			}
-			st, ok := current.Get(c.ID())
-			switch {
-			case !ok:
-				c.Status, c.Reason = ChangeFailed, "could not be re-inspected "+when
-			case st.Error != nil:
-				c.Status, c.Reason = ChangeFailed, "re-inspection "+when+" failed: "+*st.Error
-			case Compare(c.Change, st) != Match:
-				c.After = &st
-				c.Status, c.Reason = ChangeFailed, "no longer in the wanted state "+when+": the value is "+st.String()
-			default:
-				continue
+			reverifyChange(c, current, when)
+			if c.Status == ChangeFailed {
+				it.Status, it.Reason = StatusFailed, "a change did not survive the restart"
 			}
-			it.Status, it.Reason = StatusFailed, "a change did not survive the restart"
 		}
+	}
+}
+
+// reverifyChange marks c as failed when current no longer holds the value the
+// change wants.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func reverifyChange(c *ChangeItem, current States, when string) {
+	st, ok := current.Get(c.ID())
+	switch {
+	case !ok:
+		c.Status, c.Reason = ChangeFailed, "could not be re-inspected "+when
+	case st.Error != nil:
+		c.Status, c.Reason = ChangeFailed, "re-inspection "+when+" failed: "+*st.Error
+	case Compare(c.Change, st) != Match:
+		c.After = &st
+		c.Status, c.Reason = ChangeFailed, "no longer in the wanted state "+when+": the value is "+st.String()
 	}
 }
 
