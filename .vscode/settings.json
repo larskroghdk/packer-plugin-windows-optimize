@@ -22,6 +22,10 @@
   },
   "powershell.codeFormatting.preset": "Stroustrup",
   "powershell.codeFormatting.useCorrectCasing": true,
+  "powershell.codeFormatting.pipelineIndentationStyle": "IncreaseIndentationForFirstPipeline",
+  "powershell.codeFormatting.trimWhitespaceAroundPipe": true,
+  "powershell.codeFormatting.whitespaceBetweenParameters": true,
+  "powershell.codeFormatting.avoidSemicolonsAsLineTerminators": true,
   "powershell.scriptAnalysis.enable": true,
   "powershell.pester.useLegacyCodeLens": false,
   "[markdown]": {
