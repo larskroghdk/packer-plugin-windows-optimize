@@ -87,7 +87,8 @@ func privateDirectoryScript(dir string) string {
 	return fmt.Sprintf(`$ErrorActionPreference = 'Stop'; $d = '%s'; $acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false); foreach ($id in 'S-1-5-18', 'S-1-5-32-544') { $rule = New-Object System.Security.AccessControl.FileSystemAccessRule(([System.Security.Principal.SecurityIdentifier]$id), 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'); $acl.AddAccessRule($rule) }; $null = [IO.Directory]::CreateDirectory($d, $acl); $owner = (Get-Acl -LiteralPath $d).GetOwner([System.Security.Principal.SecurityIdentifier]).Value; if ($owner -notin 'S-1-5-18', 'S-1-5-32-544', [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { throw ('Guest working directory ' + $d + ' is owned by ' + $owner) }; (New-Object System.IO.DirectoryInfo($d)).SetAccessControl($acl)`, strings.ReplaceAll(dir, "'", "''"))
 }
 
-// cleanup removes the working directory and everything in it.
+// cleanup removes the working directory and everything in it. A directory that
+// was never created is not an error.
 //
 // Returns:
 //   - error: The command failed.
@@ -95,7 +96,7 @@ func privateDirectoryScript(dir string) string {
 // Author: Lars Krogh
 // Version: 1.0.0
 func (r *remote) cleanup(ctx context.Context) error {
-	cmd := powershellCommand(fmt.Sprintf(`-Command "$ErrorActionPreference = 'Stop'; Remove-Item -LiteralPath '%s' -Recurse -Force"`, r.dir))
+	cmd := powershellCommand(fmt.Sprintf(`-Command "$ErrorActionPreference = 'Stop'; $d = '%s'; if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }"`, r.dir))
 	return r.exec(ctx, cmd)
 }
 

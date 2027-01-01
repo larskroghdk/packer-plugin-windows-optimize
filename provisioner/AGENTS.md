@@ -8,14 +8,15 @@ Packer-facing layer: config decoding and validation, run orchestration (`optimiz
 - Every guest call goes through `remote.action` ([remote.go](remote.go)). Don't build PowerShell command lines anywhere else.
 - Record the journal (`recordJournal`) before `applyAndInspect`. If the journal can't be written, nothing is applied.
 - Run `checkConnectivity` after every apply and restore. Its failure is returned directly, never through `run.failure`, so `fail_on_error = false` can't hide it.
-- Take the time from `run.now`, not `time.Now`. Report times and restart deadlines are computed from it.
+- Derive every wait from a context deadline, and test it with `testing/synctest` ([restart_test.go](restart_test.go)), not with an injected clock.
+- In a rollback, `writeJournal` comes last. Reducing the journal before the WinRM check and the restart loses the originals of a rollback that then fails.
 - A change to a guest action must be mirrored in the fake guest in [guest_test.go](guest_test.go).
 
 ## Footguns
 
 - Adding or renaming a `Config` field without `make generate` leaves `config.hcl2spec.go` stale. HCL2 templates then reject the option. `TestConfigSpec` catches it.
 - `fail_on_error` is a `config.Trilean`. Unset means true (`failOnError` is `!False()`).
-- After a restart the working directory under `C:\Windows\Temp` may be gone. `probeUntil` uploads the scripts again after a failed attempt, and `restartAndReverify` installs them before any further step. A new post-restart step must come after that.
+- After a restart the working directory under `C:\Windows\Temp` may be gone. `waitForRestart` uploads the scripts again after a failed attempt, and `restartAndReverify` installs them before any further step. A new post-restart step must come after that.
 - `restartCommand` uses `/t 5` so the command returns before the connection drops. Don't change it to `/t 0`.
 - The report is written even when the run fails. A report-write error is returned only when the run itself succeeded.
 - The fake guest runs real `RemoteCmd`s. It must call `cmd.SetExited` from a goroutine, or `RunWithUi` blocks.

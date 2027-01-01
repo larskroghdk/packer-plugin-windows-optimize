@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,10 @@ import (
 	"github.com/larskroghdk/packer-plugin-windows-optimize/internal/report"
 )
 
+// shortNamesValue is the target of storage.short_names_off, which needs a
+// restart.
+const shortNamesValue = `registry:hklm\system\currentcontrolset\control\filesystem\ntfsdisable8dot3namecreation`
+
 // provision prepares a provisioner with cfg and runs it against g.
 //
 // Returns:
@@ -26,6 +31,19 @@ import (
 // Author: Lars Krogh
 // Version: 1.0.0
 func provision(t *testing.T, g *fakeGuest, cfg map[string]any) (*report.Report, error) {
+	t.Helper()
+	return provisionContext(context.Background(), t, g, cfg)
+}
+
+// provisionContext is provision with a context the test controls.
+//
+// Returns:
+//   - *report.Report: The report the run wrote.
+//   - error: The error Provision returned.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func provisionContext(ctx context.Context, t *testing.T, g *fakeGuest, cfg map[string]any) (*report.Report, error) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "report.json")
 	raw := map[string]any{"report_path": path}
@@ -38,7 +56,7 @@ func provision(t *testing.T, g *fakeGuest, cfg map[string]any) (*report.Report, 
 	}
 	var out bytes.Buffer
 	ui := &packer.BasicUi{Reader: strings.NewReader(""), Writer: &out, ErrorWriter: &out}
-	runErr := p.Provision(context.Background(), ui, g, map[string]any{"ConnType": "winrm"})
+	runErr := p.Provision(ctx, ui, g, map[string]any{"ConnType": "winrm"})
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("the report was not written: %v\n%s", err, out.String())
@@ -199,6 +217,108 @@ func TestProvisionRollbackKeepsFailedEntries(t *testing.T) {
 	}
 }
 
+// TestProvisionRollbackKeepsValuesRevertedByRestart checks that a restored
+// value that the restart reverts keeps its journal entry, so the rollback can
+// be run again.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func TestProvisionRollbackKeepsValuesRevertedByRestart(t *testing.T) {
+	g := newFakeGuest(t)
+	if _, err := provision(t, g, map[string]any{"profile": "custom", "include": []string{"storage.short_names_off"}}); err != nil {
+		t.Fatal(err)
+	}
+	g.revertOnReboot[shortNamesValue] = g.values[shortNamesValue]
+	cfg := map[string]any{"rollback": true, "reboot_if_required": true}
+	r, err := provision(t, g, cfg)
+	if err == nil || !strings.Contains(err.Error(), "kept in the journal") {
+		t.Fatalf("error %v", err)
+	}
+	if j, _ := plan.ParseJournal(g.journal); len(j.Entries) != 1 || r.Journal.Entries != 1 {
+		t.Fatalf("%d entries on the guest and %d in the report, want 1", len(j.Entries), r.Journal.Entries)
+	}
+
+	clear(g.revertOnReboot)
+	if _, err := provision(t, g, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.journal) != 0 || g.values[shortNamesValue].Present {
+		t.Errorf("after the second rollback: value %s, journal %s", g.values[shortNamesValue], g.journal)
+	}
+}
+
+// TestProvisionRollbackKeepsJournalWhenWinRMRegresses checks that the journal
+// is only reduced once WinRM is known to work.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func TestProvisionRollbackKeepsJournalWhenWinRMRegresses(t *testing.T) {
+	g := newFakeGuest(t)
+	if _, err := provision(t, g, nil); err != nil {
+		t.Fatal(err)
+	}
+	journal := string(g.journal)
+	g.breakWinRM = func(w *facts.WinRM) { w.Auth.Basic = false }
+	if _, err := provision(t, g, map[string]any{"rollback": true}); err == nil {
+		t.Fatal("the WinRM regression was not reported")
+	}
+	if string(g.journal) != journal {
+		t.Errorf("the journal changed to %s", g.journal)
+	}
+}
+
+// TestProvisionRollbackStopsWhenWinRMIsUnknown checks that a rollback changes
+// nothing when the WinRM configuration could not be detected, and that its dry
+// run still inspects the journal.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func TestProvisionRollbackStopsWhenWinRMIsUnknown(t *testing.T) {
+	g := newFakeGuest(t)
+	if _, err := provision(t, g, nil); err != nil {
+		t.Fatal(err)
+	}
+	g.facts.WinRM = nil
+	applies, writes := g.count("Apply"), g.count("WriteJournal")
+	_, err := provision(t, g, map[string]any{"rollback": true, "fail_on_error": false})
+	if err == nil || !strings.Contains(err.Error(), "no changes were made") {
+		t.Errorf("error %v", err)
+	}
+	if g.count("Apply") != applies || g.count("WriteJournal") != writes {
+		t.Errorf("the guest was changed: %v", g.actions)
+	}
+	r, err := provision(t, g, map[string]any{"rollback": true, "dry_run": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Rollback.Pending == 0 || !strings.Contains(strings.Join(r.Warnings, "\n"), "would stop") {
+		t.Errorf("dry run: rollback %+v, warnings %v", r.Rollback, r.Warnings)
+	}
+}
+
+// TestProvisionCancelStillCleansUp checks that the guest working directory is
+// removed when the build is cancelled.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func TestProvisionCancelStillCleansUp(t *testing.T) {
+	g := newFakeGuest(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	g.intercept = func(_ context.Context, command string) error {
+		if strings.Contains(command, "-Action Inspect") {
+			cancel()
+		}
+		return nil
+	}
+	if _, err := provisionContext(ctx, t, g, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error %v", err)
+	}
+	if last := g.commands[len(g.commands)-1]; !strings.Contains(last, "Remove-Item") {
+		t.Errorf("the last command was %s", last)
+	}
+}
+
 // TestProvisionFailures checks that a change the guest rejects or does not
 // persist fails the build, unless fail_on_error is false.
 //
@@ -272,16 +392,33 @@ func TestProvisionProtectsWinRMDependencies(t *testing.T) {
 		}
 	}
 
-	g = newFakeGuest(t)
+}
+
+// TestProvisionStopsWhenWinRMIsUnknown checks that nothing is changed when the
+// WinRM configuration could not be detected, and that a dry run still reports
+// the plan.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func TestProvisionStopsWhenWinRMIsUnknown(t *testing.T) {
+	g := newFakeGuest(t)
 	g.facts.WinRM = nil
 	g.facts.Errors = []string{"winrm: access denied"}
-	if _, err := provision(t, g, map[string]any{"profile": "vdi"}); err == nil {
-		t.Error("unknown WinRM configuration: the connectivity check must fail")
+	if _, err := provision(t, g, map[string]any{"profile": "vdi"}); err == nil || !strings.Contains(err.Error(), "no changes were made") {
+		t.Errorf("error %v", err)
 	}
-	for id := range g.values {
-		if strings.HasPrefix(id, "service:") {
-			t.Errorf("%s was changed although the WinRM dependencies were unknown", id)
-		}
+	if g.count("Apply") != 0 || g.count("WriteJournal") != 0 {
+		t.Errorf("the guest was changed: %v", g.actions)
+	}
+	r, err := provision(t, g, map[string]any{"profile": "vdi", "dry_run": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := optimization(t, r, "services.server_consumer"); o.Status != string(plan.StatusSkipped) {
+		t.Errorf("services.server_consumer: %s, want it skipped while the WinRM dependencies are unknown", o.Status)
+	}
+	if !strings.Contains(strings.Join(r.Warnings, "\n"), "would stop") {
+		t.Errorf("warnings: %v", r.Warnings)
 	}
 }
 
@@ -313,7 +450,7 @@ func TestProvisionReboot(t *testing.T) {
 	}
 
 	g = newFakeGuest(t)
-	g.revertOnReboot[`registry:hklm\system\currentcontrolset\control\filesystem\ntfsdisable8dot3namecreation`] = true
+	g.revertOnReboot[shortNamesValue] = catalog.Value{}
 	r, err = provision(t, g, cfg)
 	if err == nil {
 		t.Fatal("a value reverted by the restart must fail the build")
@@ -358,20 +495,25 @@ func TestProvisionRefusesUnsafeSessions(t *testing.T) {
 	}
 }
 
-// TestProvisionUnknownRelease checks that a build newer than the release
-// tables is optimized with a warning.
+// TestProvisionUnknownRelease checks that a build missing from the release
+// tables, newer or in between, is optimized with a warning.
 //
 // Author: Lars Krogh
-// Version: 1.0.0
+// Version: 1.1.0
 func TestProvisionUnknownRelease(t *testing.T) {
-	g := newFakeGuest(t)
-	g.facts.OS.Build = 26500
-	r, err := provision(t, g, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.System.KnownRelease || len(r.Warnings) == 0 || r.Summary.Applied == 0 {
-		t.Errorf("unknown release: known %v, warnings %v, summary %+v", r.System.KnownRelease, r.Warnings, r.Summary)
+	for _, build := range []int{18363, 26500} {
+		g := newFakeGuest(t)
+		g.facts.OS.Build = build
+		r, err := provision(t, g, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.System.KnownRelease || r.Summary.Applied == 0 {
+			t.Errorf("build %d: known %v, summary %+v", build, r.System.KnownRelease, r.Summary)
+		}
+		if len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "not one of the releases") {
+			t.Errorf("build %d: warnings %v", build, r.Warnings)
+		}
 	}
 }
 

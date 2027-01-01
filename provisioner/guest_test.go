@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/packer-plugin-sdk/packer"
 	"github.com/larskroghdk/packer-plugin-windows-optimize/internal/catalog"
@@ -26,6 +27,10 @@ var actionPattern = regexp.MustCompile(`-Action (\w+) -OutputPath "([^"]+)"(?: -
 // implements the guest actions of Invoke-WindowsOptimize.ps1 over a map of
 // target values, and fails the test when the plugin sends a change that
 // breaks the plugin's own safety rules.
+//
+// revertOnReboot holds the values a restart puts back. restartDelay is how long
+// the old system keeps answering after the restart command. intercept runs
+// before each command, and an error from it is returned as a lost connection.
 type fakeGuest struct {
 	t        *testing.T
 	mu       sync.Mutex
@@ -39,8 +44,11 @@ type fakeGuest struct {
 
 	failApply      map[string]string
 	ignoreApply    map[string]bool
-	revertOnReboot map[string]bool
+	revertOnReboot map[string]catalog.Value
 	breakWinRM     func(*facts.WinRM)
+	restartDelay   time.Duration
+	restartAt      time.Time
+	intercept      func(ctx context.Context, command string) error
 }
 
 // newFakeGuest returns a Windows Server 2022 Desktop Experience guest with
@@ -72,7 +80,7 @@ func newFakeGuest(t *testing.T) *fakeGuest {
 		values:         map[string]catalog.Value{},
 		failApply:      map[string]string{},
 		ignoreApply:    map[string]bool{},
-		revertOnReboot: map[string]bool{},
+		revertOnReboot: map[string]catalog.Value{},
 	}
 }
 
@@ -116,11 +124,20 @@ func (g *fakeGuest) set(target catalog.Target, v catalog.Value) {
 // Start runs cmd against the fake guest and reports its exit status.
 //
 // Returns:
-//   - error: Always nil; failures are reported through the exit status.
+//   - error: ctx is done or intercept failed. Command failures are reported
+//     through the exit status.
 //
 // Author: Lars Krogh
-// Version: 1.0.0
-func (g *fakeGuest) Start(_ context.Context, cmd *packer.RemoteCmd) error {
+// Version: 1.1.0
+func (g *fakeGuest) Start(ctx context.Context, cmd *packer.RemoteCmd) error {
+	if g.intercept != nil {
+		if err := g.intercept(ctx, cmd.Command); err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	g.mu.Lock()
 	g.commands = append(g.commands, cmd.Command)
 	code, out := g.run(cmd.Command)
@@ -143,9 +160,12 @@ func (g *fakeGuest) Start(_ context.Context, cmd *packer.RemoteCmd) error {
 // Author: Lars Krogh
 // Version: 1.0.0
 func (g *fakeGuest) run(command string) (int, string) {
+	if !g.restartAt.IsZero() && !time.Now().Before(g.restartAt) {
+		g.reboot()
+	}
 	switch {
 	case strings.HasPrefix(command, "shutdown.exe /r"):
-		g.reboot()
+		g.restartAt = time.Now().Add(g.restartDelay)
 		return 0, ""
 	case strings.Contains(command, "[IO.Directory]::CreateDirectory"), strings.Contains(command, "Remove-Item -LiteralPath"):
 		return 0, ""
@@ -267,14 +287,15 @@ func (g *fakeGuest) apply(req []applyRequest) []plan.ApplyResult {
 	return out
 }
 
-// reboot advances the boot time and reverts the targets marked to revert.
+// reboot advances the boot time and puts back the values in revertOnReboot.
 //
 // Author: Lars Krogh
-// Version: 1.0.0
+// Version: 1.1.0
 func (g *fakeGuest) reboot() {
+	g.restartAt = time.Time{}
 	g.bootTime++
-	for id := range g.revertOnReboot {
-		delete(g.values, id)
+	for id, v := range g.revertOnReboot {
+		g.values[id] = v
 	}
 }
 

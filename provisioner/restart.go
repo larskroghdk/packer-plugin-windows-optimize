@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/larskroghdk/packer-plugin-windows-optimize/internal/facts"
 	"github.com/larskroghdk/packer-plugin-windows-optimize/internal/plan"
 )
 
@@ -40,7 +39,7 @@ func (r *run) restartAndReverify(ctx context.Context, changes []*plan.ChangeItem
 		return fmt.Errorf("restart command failed: %w", err)
 	}
 	r.ui.Say(fmt.Sprintf("Waiting up to %s for the machine to restart...", r.cfg.RestartTimeout))
-	if _, err := r.probeUntil(ctx, r.now().Add(r.cfg.RestartTimeout), before.BootTime); err != nil {
+	if err := r.waitForRestart(ctx, before.BootTime); err != nil {
 		r.addCheck("WinRM after restart", false, err.Error())
 		return fmt.Errorf("the machine did not come back over WinRM within %s: %w", r.cfg.RestartTimeout, err)
 	}
@@ -59,69 +58,68 @@ func (r *run) restartAndReverify(ctx context.Context, changes []*plan.ChangeItem
 	return nil
 }
 
-// probeUntil repeats the Probe action every probeInterval until it succeeds or
-// deadline passes. When previousBootTime is set, a probe only counts once the
-// boot time has changed, which is how a restart is detected. After a failed
-// attempt the guest scripts are uploaded again before the next one, in case
-// the restart removed the working directory.
+// waitForRestart probes the guest every probeInterval until its boot time
+// differs from previousBootTime. restart_timeout bounds the whole wait, and
+// probeAttemptTimeout each attempt. After a failed attempt the guest scripts
+// are uploaded again, in case the restart removed the working directory.
 //
 // Returns:
-//   - *facts.Probe: The first successful probe.
-//   - error: The last failure when the deadline passes, or the context error.
+//   - error: Why the last attempt failed when the time is up, or the context
+//     error when the build is cancelled.
 //
 // Author: Lars Krogh
-// Version: 1.1.0
-func (r *run) probeUntil(ctx context.Context, deadline time.Time, previousBootTime string) (*facts.Probe, error) {
+// Version: 2.0.0
+func (r *run) waitForRestart(ctx context.Context, previousBootTime string) error {
+	waitCtx, cancel := context.WithTimeout(ctx, r.cfg.RestartTimeout)
+	defer cancel()
 	var lastErr error
 	for {
-		attemptCtx, cancel := context.WithTimeout(ctx, probeAttemptTimeout)
-		var p *facts.Probe
-		var err error
-		if lastErr != nil {
-			err = r.remote.install(attemptCtx)
+		err := r.probeNewBoot(waitCtx, previousBootTime, lastErr != nil)
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
 		if err == nil {
-			p, err = r.probe(attemptCtx)
+			return waitCtx.Err()
 		}
-		cancel()
-		switch {
-		case err == nil && (previousBootTime == "" || p.BootTime != previousBootTime):
-			return p, nil
-		case err == nil:
-			lastErr = errors.New("the machine has not restarted yet")
-		default:
+		if lastErr == nil || waitCtx.Err() == nil {
 			lastErr = err
 		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if !r.now().Add(probeInterval).Before(deadline) {
-			return nil, lastErr
-		}
-		if err := sleepUntil(ctx, r.now().Add(probeInterval), r.now); err != nil {
-			return nil, err
+		select {
+		case <-waitCtx.Done():
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return lastErr
+		case <-time.After(probeInterval):
 		}
 	}
 }
 
-// sleepUntil waits until time t as measured by now, or until ctx is done.
+// probeNewBoot makes one attempt to reach the restarted guest.
+//
+// Parameters:
+//   - reinstall: Upload the guest scripts before probing.
 //
 // Returns:
-//   - error: The context error, or nil.
+//   - error: The guest did not answer, or its boot time is still
+//     previousBootTime.
 //
 // Author: Lars Krogh
 // Version: 1.0.0
-func sleepUntil(ctx context.Context, t time.Time, now func() time.Time) error {
-	d := t.Sub(now())
-	if d <= 0 {
-		return nil
+func (r *run) probeNewBoot(ctx context.Context, previousBootTime string, reinstall bool) error {
+	ctx, cancel := context.WithTimeout(ctx, probeAttemptTimeout)
+	defer cancel()
+	if reinstall {
+		if err := r.remote.install(ctx); err != nil {
+			return err
+		}
 	}
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
+	p, err := r.probe(ctx)
+	if err != nil {
+		return err
 	}
+	if p.BootTime == previousBootTime {
+		return errors.New("the machine has not restarted yet")
+	}
+	return nil
 }

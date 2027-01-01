@@ -25,11 +25,16 @@ import (
 
 var Version = "dev"
 
+const cleanupTimeout = 30 * time.Second
+
+// errUnknownWinRM stops a run before it changes anything, because the WinRM
+// check after the change would have nothing to compare with.
+var errUnknownWinRM = errors.New("the WinRM configuration could not be read, so a change that breaks the connection would go unnoticed; no changes were made")
+
 // Provisioner is the windows-optimize provisioner registered with Packer.
 type Provisioner struct {
 	config  Config
 	catalog []catalog.Optimization
-	now     func() time.Time
 }
 
 // ConfigSpec returns the HCL2 specification of Config.
@@ -51,15 +56,12 @@ func (p *Provisioner) Prepare(raws ...any) error {
 		return fmt.Errorf("embedded optimization catalog is invalid: %w", err)
 	}
 	p.catalog = all
-	if p.now == nil {
-		p.now = time.Now
-	}
 	return p.config.prepare(all, raws...)
 }
 
 // Provision optimizes, or rolls back, the guest over comm. The report is
 // written whether or not the run succeeds, and the guest working directory is
-// removed.
+// removed even when ctx is cancelled.
 //
 // Parameters:
 //   - generatedData: Builder data. ConnType must be winrm when it is set.
@@ -78,8 +80,7 @@ func (p *Provisioner) Provision(ctx context.Context, ui packer.Ui, comm packer.C
 		catalog: p.catalog,
 		ui:      ui,
 		remote:  newRemote(comm, ui, uuid.TimeOrderedUUID()),
-		now:     p.now,
-		started: p.now(),
+		started: time.Now(),
 	}
 	var runErr error
 	if p.config.Rollback {
@@ -87,7 +88,9 @@ func (p *Provisioner) Provision(ctx context.Context, ui packer.Ui, comm packer.C
 	} else {
 		runErr = r.optimize(ctx)
 	}
-	if err := r.remote.cleanup(ctx); err != nil {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+	defer cancel()
+	if err := r.remote.cleanup(cleanupCtx); err != nil {
 		r.warn("could not remove the guest working directory %s: %v", r.remote.dir, err)
 	}
 	result := r.report()
@@ -127,20 +130,19 @@ func writeReport(path string, result *report.Report) error {
 }
 
 type run struct {
-	cfg      *Config
-	catalog  []catalog.Optimization
-	ui       packer.Ui
-	remote   *remote
-	now      func() time.Time
-	started  time.Time
-	facts    *facts.Facts
-	release  *facts.Release
-	plan     *plan.Plan
-	undo     *plan.Rollback
-	journal  report.Journal
-	checks   []report.Check
-	reboot   report.Reboot
-	warnings []string
+	cfg          *Config
+	catalog      []catalog.Optimization
+	ui           packer.Ui
+	remote       *remote
+	started      time.Time
+	facts        *facts.Facts
+	release      *facts.Release
+	plan         *plan.Plan
+	rollbackPlan *plan.Rollback
+	journal      report.Journal
+	checks       []report.Check
+	reboot       report.Reboot
+	warnings     []string
 }
 
 type targetRequest struct {
@@ -188,13 +190,13 @@ func (r *run) report() *report.Report {
 	return report.Build(report.Input{
 		Plugin:       "packer-plugin-windows-optimize " + Version,
 		StartedAt:    r.started,
-		FinishedAt:   r.now(),
+		FinishedAt:   time.Now(),
 		Mode:         r.mode(),
 		Profile:      r.cfg.Profile,
 		Facts:        r.facts,
 		Release:      r.release,
 		Plan:         r.plan,
-		Rollback:     r.undo,
+		Rollback:     r.rollbackPlan,
 		Journal:      r.journal,
 		Connectivity: r.checks,
 		Reboot:       r.reboot,
@@ -207,8 +209,8 @@ func (r *run) report() *report.Report {
 // optionally restart and re-verify. In dry-run mode it stops after inspection.
 //
 // Returns:
-//   - error: A step failed, WinRM regressed, or optimizations failed while
-//     fail_on_error is true.
+//   - error: A step failed, the WinRM configuration is unknown, WinRM
+//     regressed, or optimizations failed while fail_on_error is true.
 //
 // Author: Lars Krogh
 // Version: 1.0.0
@@ -229,10 +231,14 @@ func (r *run) optimize(ctx context.Context) error {
 		r.plan.Count(plan.StatusCompliant), r.plan.Count(plan.StatusPending), len(pending),
 		r.plan.Count(plan.StatusSkipped), r.plan.Count(plan.StatusUnsupported), r.plan.Count(plan.StatusFailed)))
 	if r.cfg.DryRun {
+		r.warnUnknownWinRM(pending)
 		r.ui.Say("Dry run: no changes were made.")
 		return nil
 	}
 	if len(pending) > 0 {
+		if r.facts.WinRM == nil {
+			return errUnknownWinRM
+		}
 		if err := r.recordJournal(ctx, pending); err != nil {
 			return err
 		}
@@ -263,10 +269,12 @@ func (r *run) optimize(ctx context.Context) error {
 
 // rollback restores every target in the rollback journal to its original
 // value, verifies it, and keeps only the entries that could not be restored.
-// In dry-run mode it stops after inspection.
+// The journal is reduced last, after the WinRM check and the restart, so a
+// rollback that fails on the way can be run again. In dry-run mode it stops
+// after inspection.
 //
 // Returns:
-//   - error: A step failed, WinRM regressed, or entries failed to restore
+//   - error: A step failed, the WinRM configuration is unknown, WinRM regressed, or entries failed to restore
 //     while fail_on_error is true.
 //
 // Author: Lars Krogh
@@ -279,52 +287,65 @@ func (r *run) rollback(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	r.undo = plan.NewRollback(journal, r.catalog)
+	r.rollbackPlan = plan.NewRollback(journal, r.catalog)
 	r.journal.Entries = len(journal.Entries)
 	if len(journal.Entries) == 0 {
 		r.ui.Say("The rollback journal is empty: nothing to restore.")
 		return nil
 	}
 	r.ui.Say(fmt.Sprintf("Inspecting %d journal entries...", len(journal.Entries)))
-	states, err := r.inspect(ctx, r.undo.Pending())
+	states, err := r.inspect(ctx, r.rollbackPlan.Pending())
 	if err != nil {
 		return err
 	}
-	r.undo.Evaluate(states)
-	pending := r.undo.Pending()
+	r.rollbackPlan.Evaluate(states)
+	pending := r.rollbackPlan.Pending()
 	if r.cfg.DryRun {
+		r.warnUnknownWinRM(pending)
 		r.ui.Say(fmt.Sprintf("Dry run: %d changes would be restored; no changes were made.", len(pending)))
 		return nil
 	}
 	if len(pending) > 0 {
+		if r.facts.WinRM == nil {
+			return errUnknownWinRM
+		}
 		r.ui.Say(fmt.Sprintf("Restoring %d original values...", len(pending)))
 		results, after, err := r.applyAndInspect(ctx, pending)
 		if err != nil {
 			return err
 		}
-		r.undo.Verify(results, after)
-	}
-	if err := r.writeJournal(ctx, r.undo.Remaining(journal)); err != nil {
-		return err
-	}
-	if len(pending) > 0 {
+		r.rollbackPlan.Verify(results, after)
 		if err := r.checkConnectivity(ctx, "after rollback"); err != nil {
 			return err
 		}
 	}
-	if r.undo.RebootRequired() {
+	if r.rollbackPlan.RebootRequired() {
 		r.reboot.Required = true
 		r.reboot.Reason = "restored values take full effect only after a restart"
 		if r.cfg.RebootIfRequired {
-			if err := r.restartAndReverify(ctx, r.undo.Restored(), r.undo.Reverify); err != nil {
+			if err := r.restartAndReverify(ctx, r.rollbackPlan.Restored(), r.rollbackPlan.Reverify); err != nil {
 				return err
 			}
 		}
 	}
-	if failed := r.undo.Count(plan.ChangeFailed); failed > 0 {
+	if err := r.writeJournal(ctx, r.rollbackPlan.Remaining(journal)); err != nil {
+		return err
+	}
+	if failed := r.rollbackPlan.Count(plan.ChangeFailed); failed > 0 {
 		return r.failure("%d journal entries could not be restored and were kept in the journal (see the report)", failed)
 	}
 	return nil
+}
+
+// warnUnknownWinRM warns in a dry run that the real run would stop with
+// errUnknownWinRM.
+//
+// Author: Lars Krogh
+// Version: 1.0.0
+func (r *run) warnUnknownWinRM(pending []*plan.ChangeItem) {
+	if r.facts.WinRM == nil && len(pending) > 0 {
+		r.warn("the WinRM configuration could not be read; a run without dry_run would stop here")
+	}
 }
 
 // failure returns an error built from format, or records it as a warning and
@@ -384,7 +405,7 @@ func (r *run) prepareGuest(ctx context.Context) error {
 	r.release = &release
 	r.ui.Say(fmt.Sprintf("Detected %s (%s, %s, build %s, %s)", release.Name, f.OS.EditionID, release.Installation, f.OS.Version(), f.OS.Architecture))
 	if !release.Known {
-		r.warn("%s is newer than the releases this plugin version was tested with; optimizations whose build range covers it are applied", release.Name)
+		r.warn("%s is not one of the releases this plugin version was tested with; optimizations whose build range covers it are applied", release.Name)
 	}
 	return nil
 }
@@ -456,7 +477,7 @@ func (r *run) recordJournal(ctx context.Context, pending []*plan.ChangeItem) err
 	if err != nil {
 		return fmt.Errorf("%w; no changes were made", err)
 	}
-	r.journal.Added = journal.Record(pending, r.now())
+	r.journal.Added = journal.Record(pending, time.Now())
 	if err := r.writeJournal(ctx, journal); err != nil {
 		return fmt.Errorf("%w; no changes were made", err)
 	}
@@ -559,5 +580,5 @@ func (r *run) probe(ctx context.Context) (*facts.Probe, error) {
 // Author: Lars Krogh
 // Version: 1.0.0
 func (r *run) addCheck(name string, passed bool, details string) {
-	r.checks = append(r.checks, report.Check{Name: name, At: r.now().UTC(), Passed: passed, Details: details})
+	r.checks = append(r.checks, report.Check{Name: name, At: time.Now().UTC(), Passed: passed, Details: details})
 }

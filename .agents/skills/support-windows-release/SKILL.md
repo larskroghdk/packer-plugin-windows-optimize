@@ -1,6 +1,6 @@
 ---
 name: support-windows-release
-description: Add a new Windows or Windows Server release (a new feature update or build number) to the known releases, and check which optimizations apply to it. Use when a build warns that the OS is newer than the releases the plugin was tested with, or when Microsoft ships a new release.
+description: Add a new Windows or Windows Server release (a new feature update or build number) to the known releases, and check which optimizations apply to it. Use when a build warns that the OS is not one of the releases the plugin was tested with, or when Microsoft ships a new release.
 ---
 
 # Support a new Windows release

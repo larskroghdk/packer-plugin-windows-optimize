@@ -27,8 +27,8 @@ Hard constraints. A change that breaks one of these is wrong even if tests pass.
 - **I7** **No change is applied that the protection rules haven't cleared.** Every change of a selected optimization goes through `plan.Protect` in `plan.Build`, and a protected change skips the whole optimization.
   Enforced by: `plan.Build`; `TestProtectStatic`, `TestProtectSkipsWholeOptimization`; the fake guest in `provisioner/guest_test.go` fails any test that applies a protected target.
 
-- **I8** **Protection fails closed.** When the WinRM dependency tree is unknown, no service start type is changed. When the power configuration is unknown, no power optimization is applied.
-  Enforced by: `plan.Protect`, `Item.resolve`; `TestProvisionProtectsWinRMDependencies`, `TestPowerSchemeResolution`.
+- **I8** **Protection fails closed.** When the WinRM configuration is unknown, no service start type is planned and nothing is applied. When the power configuration is unknown, no power optimization is applied.
+  Enforced by: `plan.Protect`, `Item.resolve`; `TestProvisionProtectsWinRMDependencies`, `TestProvisionStopsWhenWinRMIsUnknown`, `TestProvisionRollbackStopsWhenWinRMIsUnknown`, `TestPowerSchemeResolution`.
 
 - **I9** **Every apply is followed by a new WinRM command and a comparison with the detected WinRM configuration**, and a regression fails the build regardless of `fail_on_error`.
   Enforced by: `run.checkConnectivity`, `facts.WinRMRegressions`; `TestWinRMRegressions`, `TestProvisionDetectsWinRMRegression`.
@@ -44,8 +44,8 @@ Hard constraints. A change that breaks one of these is wrong even if tests pass.
 - **I12** **Nothing is reported as applied or restored unless the guest applied it and re-inspection reads the wanted value.** A value that doesn't survive a restart is failed.
   Enforced by: `verifyChange`, `Plan.Reverify`, `Rollback.Reverify`; `TestVerifyRequiresReinspection`, `TestReverify`, `TestRollback`.
 
-- **I13** **Original values are journaled before anything changes, the earliest original wins, and rollback only restores targets the catalog changes.** A value that can't be restored is never changed.
-  Enforced by: `run.recordJournal` before `applyAndInspect`; `Journal.Record`; `NewRollback`; `restoreValue`; `TestRecordKeepsEarliestOriginal`, `TestRollbackRejectsUnknownTargets`, the journal check in the fake guest.
+- **I13** **Original values are journaled before anything changes, the earliest original wins, and rollback only restores targets the catalog changes.** A rollback reduces the journal last, after the WinRM check and the restart. A value that can't be restored is never changed.
+  Enforced by: `run.recordJournal` before `applyAndInspect`; `Journal.Record`; `NewRollback`; `restoreValue`; `TestRecordKeepsEarliestOriginal`, `TestRollbackRejectsUnknownTargets`, `TestProvisionRollbackKeepsValuesRevertedByRestart`, the journal check in the fake guest.
 
 - **I14** **The guest scripts make no decisions.** Selection, applicability, protection, comparison and verification are decided in Go. Guest actions only detect, read and write state.
   Enforced by: review only.

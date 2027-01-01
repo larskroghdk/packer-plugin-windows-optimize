@@ -1,6 +1,7 @@
 package provisioner
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -83,6 +84,7 @@ func TestConfigRejects(t *testing.T) {
 		"custom without list":  {map[string]any{"profile": "custom"}, "custom selects nothing"},
 		"unknown category":     {map[string]any{"categories": []string{"network"}}, "categories[0]"},
 		"include typo":         {map[string]any{"include": []string{"ux.widget"}}, "include[0]"},
+		"high-risk wildcard":   {map[string]any{"include": []string{"storage.new_*"}}, "exact ID"},
 		"exclude typo":         {map[string]any{"exclude": []string{"power.sleep"}}, "exclude[0]"},
 		"exclude everything":   {map[string]any{"exclude": []string{"*"}}, "every optimization"},
 		"rollback and profile": {map[string]any{"rollback": true, "profile": "vdi"}, "rollback:"},
@@ -116,12 +118,16 @@ func TestConfigRollback(t *testing.T) {
 // TestConfigSpec checks that the generated HCL2 spec covers every option.
 //
 // Author: Lars Krogh
-// Version: 1.0.0
+// Version: 1.1.0
 func TestConfigSpec(t *testing.T) {
 	spec := new(Provisioner).ConfigSpec()
-	for _, name := range []string{"profile", "categories", "include", "exclude", "dry_run", "rollback", "fail_on_error", "reboot_if_required", "restart_timeout", "report_path"} {
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[Config]()) {
+		name := field.Tag.Get("mapstructure")
+		if name == "" || name == ",squash" {
+			continue
+		}
 		if _, ok := spec[name]; !ok {
-			t.Errorf("the HCL2 spec has no %s; run go generate ./...", name)
+			t.Errorf("the HCL2 spec has no %s; run make generate", name)
 		}
 	}
 }

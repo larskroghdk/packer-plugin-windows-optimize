@@ -38,7 +38,7 @@ type Config struct {
 
 // prepare decodes and interpolates the raw configuration, applies defaults and
 // validates every option against the catalog. Include and exclude patterns
-// that match no optimization are errors, so a typo cannot silently change
+// that select no optimization are errors, so a typo cannot silently change
 // what is applied.
 //
 // Returns:
@@ -89,8 +89,11 @@ func (c *Config) prepare(all []catalog.Optimization, raws ...any) error {
 		}
 	}
 	for i, pattern := range c.Include {
-		if !matchesAny(all, pattern) {
+		switch {
+		case !matchesAny(all, pattern):
 			errs = packer.MultiErrorAppend(errs, fmt.Errorf("include[%d]: %q matches no optimization ID", i, pattern))
+		case !slices.ContainsFunc(all, func(o catalog.Optimization) bool { return plan.Includes(pattern, o) }):
+			errs = packer.MultiErrorAppend(errs, fmt.Errorf("include[%d]: %q matches only high-risk optimizations, which must be listed by their exact ID", i, pattern))
 		}
 	}
 	for i, pattern := range c.Exclude {
