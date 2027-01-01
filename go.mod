@@ -1,6 +1,6 @@
 module github.com/larskroghdk/packer-plugin-windows-optimize
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/hashicorp/hcl/v2 v2.26.0
