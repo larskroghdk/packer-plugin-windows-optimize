@@ -38,7 +38,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.1.0
+    Version : 1.1.1
 #>
 
 [CmdletBinding()]
@@ -499,8 +499,10 @@ function Initialize-WOJournalDirectory {
     .DESCRIPTION
         ProgramData lets standard users create files, so the directory is limited to SYSTEM
         and the Administrators group, without inherited entries. A new directory is created
-        together with that ACL, and an existing one must pass Assert-WOJournalDirectory. A
-        standard user can then not plant or edit the journal that a rollback would apply.
+        together with that ACL, and the directory must then pass Assert-WOJournalDirectory.
+        Checking after the creation also covers a directory that someone else created in the
+        meantime. A standard user can then not plant or edit the journal that a rollback
+        would apply.
 
     .PARAMETER Path
         The directory.
@@ -510,7 +512,7 @@ function Initialize-WOJournalDirectory {
 
     .NOTES
         Author  : Lars Krogh
-        Version : 1.1.0
+        Version : 1.1.1
     #>
     [CmdletBinding()]
     param(
@@ -525,10 +527,8 @@ function Initialize-WOJournalDirectory {
         $rule = New-Object System.Security.AccessControl.FileSystemAccessRule ($identity, 'FullControl', $inherit, 'None', 'Allow')
         $acl.AddAccessRule($rule)
     }
+    $null = [IO.Directory]::CreateDirectory($Path, $acl)
     Assert-WOJournalDirectory -Path $Path
-    if (-not (Test-Path -LiteralPath $Path)) {
-        $null = [IO.Directory]::CreateDirectory($Path, $acl)
-    }
     $acl.SetOwner((New-Object System.Security.Principal.SecurityIdentifier ('S-1-5-32-544')))
     Set-Acl -LiteralPath $Path -AclObject $acl
 }
@@ -575,6 +575,7 @@ switch ($Action) {
         $request = Read-WOInput -Path $InputPath
         $path = Get-WOJournalPath
         if ([string]::IsNullOrEmpty($request.source)) {
+            Assert-WOJournalDirectory -Path (Split-Path -Parent $path)
             if (Test-Path -LiteralPath $path -PathType Leaf) {
                 Remove-Item -LiteralPath $path -Force
                 Write-WOLog "Removed the rollback journal $path"

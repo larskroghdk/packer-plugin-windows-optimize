@@ -5,10 +5,10 @@
     Pester tests for the Invoke-WindowsOptimize.ps1 entry point.
 
 .DESCRIPTION
-    Runs the read-only actions of the entry script in a child process, as the plugin does,
-    and checks the JSON contract, the exit codes and the UTF-8 encoding without a byte
-    order mark. Apply and WriteJournal change the machine and are covered by the Go
-    integration tests against a fake guest and by the optional live tests instead.
+    Runs the read-only actions and WriteJournal in a child process, as the plugin does, and
+    checks the JSON contract, the exit codes and the UTF-8 encoding without a byte order
+    mark. WriteJournal runs with ProgramData redirected to the test drive. Apply changes the
+    machine and is covered by the Go tests against a fake guest and by the live tests.
 
 .EXAMPLE
     Invoke-Pester -Path .\test\pester\Invoke-WindowsOptimize.Tests.ps1
@@ -56,11 +56,11 @@ Describe 'Invoke-WindowsOptimize.ps1' {
             $outputPath = Join-Path -Path $TestDrive -ChildPath "$Action-output.json"
             $errorPath = Join-Path -Path $TestDrive -ChildPath "$Action-stderr.txt"
             Remove-Item -LiteralPath $outputPath -ErrorAction SilentlyContinue
-            $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $entry, '-Action', $Action, '-OutputPath', $outputPath)
+            $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$entry`"", '-Action', $Action, '-OutputPath', "`"$outputPath`"")
             if ($PSBoundParameters.ContainsKey('InputJson')) {
                 $inputPath = Join-Path -Path $TestDrive -ChildPath "$Action-input.json"
                 [IO.File]::WriteAllText($inputPath, $InputJson, (New-Object System.Text.UTF8Encoding ($false)))
-                $arguments += @('-InputPath', $inputPath)
+                $arguments += @('-InputPath', "`"$inputPath`"")
             }
             $process = Start-Process -FilePath $shell -ArgumentList $arguments -Wait -PassThru -NoNewWindow -RedirectStandardError $errorPath -RedirectStandardOutput (Join-Path -Path $TestDrive -ChildPath "$Action-stdout.txt")
             [PSCustomObject]@{
@@ -152,8 +152,10 @@ Describe 'Invoke-WindowsOptimize.ps1' {
     }
     It 'ReadJournal refuses a journal directory that is a link' {
         $programData = Join-Path -Path $TestDrive -ChildPath 'ProgramData'
-        $null = New-Item -ItemType Directory -Path $programData
-        $null = New-Item -ItemType Junction -Path (Join-Path -Path $programData -ChildPath 'packer-plugin-windows-optimize') -Target (Join-Path -Path $env:SystemRoot -ChildPath 'System32')
+        $target = Join-Path -Path $programData -ChildPath 'elsewhere'
+        $link = Join-Path -Path $programData -ChildPath 'packer-plugin-windows-optimize'
+        $null = New-Item -ItemType Directory -Path $target
+        $null = New-Item -ItemType Junction -Path $link -Target $target
         $saved = $env:ProgramData
         try {
             $env:ProgramData = $programData
@@ -161,10 +163,69 @@ Describe 'Invoke-WindowsOptimize.ps1' {
         }
         finally {
             $env:ProgramData = $saved
+            [IO.Directory]::Delete($link)
         }
         $result.ExitCode | Should -Be 1
         $result.StdErr | Should -Match 'not a plain directory'
         $result.Bytes | Should -BeNullOrEmpty
+    }
+    Context 'WriteJournal' {
+        BeforeAll {
+            $script:elevated = ([System.Security.Principal.WindowsPrincipal][System.Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+        }
+        BeforeEach {
+            $script:savedProgramData = $env:ProgramData
+            $env:ProgramData = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().ToString('N'))
+            $script:directory = Join-Path -Path $env:ProgramData -ChildPath 'packer-plugin-windows-optimize'
+            $script:journal = Join-Path -Path $directory -ChildPath 'journal.json'
+            $null = New-Item -ItemType Directory -Path $env:ProgramData
+        }
+        AfterEach {
+            $env:ProgramData = $savedProgramData
+        }
+        It 'replaces the journal and admits only SYSTEM and Administrators' {
+            if (-not $elevated) {
+                Set-ItResult -Skipped -Because 'giving the directory to Administrators needs an elevated session'
+            }
+            $source = Join-Path -Path $TestDrive -ChildPath 'uploaded.json'
+            foreach ($content in '{"schema_version":1}', '{"schema_version":1,"entries":[]}') {
+                [IO.File]::WriteAllText($source, $content)
+                (Invoke-Entry -Action 'WriteJournal' -InputJson (@{ source = $source } | ConvertTo-Json)).ExitCode | Should -Be 0
+                [IO.File]::ReadAllText($journal) | Should -Be $content
+            }
+            $acl = Get-Acl -LiteralPath $directory
+            $acl.AreAccessRulesProtected | Should -BeTrue
+            $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value | Should -Be 'S-1-5-32-544'
+            $sids = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]).IdentityReference.Value | Sort-Object
+            $sids | Should -Be @('S-1-5-18', 'S-1-5-32-544')
+        }
+        It 'deletes the journal when no source is given' {
+            $null = New-Item -ItemType Directory -Path $directory
+            [IO.File]::WriteAllText($journal, '{}')
+            (Invoke-Entry -Action 'WriteJournal' -InputJson '{"source":""}').ExitCode | Should -Be 0
+            Test-Path -LiteralPath $journal | Should -BeFalse
+        }
+        It 'succeeds when there is no journal to delete' {
+            (Invoke-Entry -Action 'WriteJournal' -InputJson '{"source":""}').ExitCode | Should -Be 0
+        }
+        It 'neither writes nor deletes through a journal directory that is a link' {
+            $target = Join-Path -Path $env:ProgramData -ChildPath 'elsewhere'
+            $kept = Join-Path -Path $target -ChildPath 'journal.json'
+            $null = New-Item -ItemType Directory -Path $target
+            [IO.File]::WriteAllText($kept, 'keep')
+            $null = New-Item -ItemType Junction -Path $directory -Target $target
+            try {
+                $results = foreach ($request in '{"source":""}', (@{ source = $kept } | ConvertTo-Json)) {
+                    Invoke-Entry -Action 'WriteJournal' -InputJson $request
+                }
+            }
+            finally {
+                [IO.Directory]::Delete($directory)
+            }
+            $results.ExitCode | Should -Be @(1, 1)
+            $results.StdErr | Should -Match 'not a plain directory'
+            [IO.File]::ReadAllText($kept) | Should -Be 'keep'
+        }
     }
     It 'exits 1 with the error on stderr when a required input is missing' {
         $result = Invoke-Entry -Action 'Inspect'

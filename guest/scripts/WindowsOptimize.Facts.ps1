@@ -13,7 +13,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.0.0
+    Version : 1.0.1
 #>
 
 
@@ -35,26 +35,30 @@ function Get-WOOperatingSystem {
 
     .NOTES
         Author  : Lars Krogh
-        Version : 1.0.0
+        Version : 1.0.1
     #>
     [CmdletBinding()]
     param()
-    $currentVersion = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
     $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
-    $optional = {
-        param($name)
-        $property = $currentVersion.PSObject.Properties[$name]
-        if ($null -ne $property) { $property.Value } else { $null }
+    $version = @{}
+    $root = Get-WORegistryRoot
+    try {
+        foreach ($name in 'ProductName', 'EditionID', 'InstallationType', 'DisplayVersion', 'CurrentMajorVersionNumber', 'CurrentMinorVersionNumber', 'CurrentBuildNumber', 'UBR') {
+            $version[$name] = (Get-WORegistryValue -Root $root -Path 'SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name $name).data
+        }
+    }
+    finally {
+        $root.Dispose()
     }
     [PSCustomObject]@{
-        product_name      = & $optional 'ProductName'
-        edition_id        = & $optional 'EditionID'
-        installation_type = & $optional 'InstallationType'
-        display_version   = & $optional 'DisplayVersion'
-        major             = [int](& $optional 'CurrentMajorVersionNumber')
-        minor             = [int](& $optional 'CurrentMinorVersionNumber')
-        build             = [int](& $optional 'CurrentBuildNumber')
-        ubr               = [int](& $optional 'UBR')
+        product_name      = $version.ProductName
+        edition_id        = $version.EditionID
+        installation_type = $version.InstallationType
+        display_version   = $version.DisplayVersion
+        major             = [int]$version.CurrentMajorVersionNumber
+        minor             = [int]$version.CurrentMinorVersionNumber
+        build             = [int]$version.CurrentBuildNumber
+        ubr               = [int]$version.UBR
         product_type      = [int]$os.ProductType
         architecture      = [string]$env:PROCESSOR_ARCHITECTURE
         is_64bit_process  = [Environment]::Is64BitProcess

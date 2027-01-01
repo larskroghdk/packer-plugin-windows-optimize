@@ -14,7 +14,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.0.0
+    Version : 1.0.1
 #>
 
 
@@ -25,7 +25,8 @@ function Get-WOScheduledTaskState {
 
     .DESCRIPTION
         Returns data 'disabled' when the task state is Disabled and 'enabled' otherwise. A task
-        that does not exist is reported as absent.
+        that does not exist is reported as absent. Any other error is thrown, so an
+        unreadable task is never mistaken for a missing one.
 
     .PARAMETER TaskPath
         The task folder, starting and ending with a backslash.
@@ -41,7 +42,7 @@ function Get-WOScheduledTaskState {
 
     .NOTES
         Author  : Lars Krogh
-        Version : 1.0.0
+        Version : 1.0.1
     #>
     [CmdletBinding()]
     param(
@@ -52,9 +53,14 @@ function Get-WOScheduledTaskState {
         [ValidateNotNullOrEmpty()]
         [string]$TaskName
     )
-    $task = Get-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction SilentlyContinue
-    if ($null -eq $task) {
-        return [PSCustomObject]@{ present = $false; type = $null; data = $null }
+    try {
+        $task = Get-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction Stop
+    }
+    catch {
+        if ($_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound) {
+            return [PSCustomObject]@{ present = $false; type = $null; data = $null }
+        }
+        throw
     }
     $state = if ($task.State.ToString() -eq 'Disabled') { 'disabled' } else { 'enabled' }
     [PSCustomObject]@{ present = $true; type = $null; data = $state }

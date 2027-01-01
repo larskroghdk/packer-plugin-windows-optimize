@@ -104,8 +104,11 @@ Describe 'Scheduled task functions' {
         $state.data | Should -Be 'enabled'
     }
     It 'reports a missing task as absent' {
-        Mock Get-ScheduledTask { $null }
         (Get-WOScheduledTaskState -TaskPath '\Microsoft\Windows\Nothing\' -TaskName 'Nothing').present | Should -BeFalse
+    }
+    It 'throws when the task cannot be read, instead of reporting it as absent' {
+        Mock Get-ScheduledTask { Write-Error -Message 'Access is denied.' -Category PermissionDenied -ErrorAction Stop }
+        { Get-WOScheduledTaskState -TaskPath '\Microsoft\Windows\Maps\' -TaskName 'MapsToastTask' } | Should -Throw 'Access is denied.'
     }
     It 'addresses the task by folder and name' {
         Mock Disable-ScheduledTask { }
