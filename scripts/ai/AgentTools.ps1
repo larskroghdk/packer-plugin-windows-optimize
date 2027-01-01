@@ -6,7 +6,7 @@
 
 .DESCRIPTION
     Dot-sourced by the scripts in scripts/ai.
-    Resolves agent CLIs and runs them with a timeout, identifies a changeset by its base and result Git trees, runs the deterministic checks and the Codex review on an exported snapshot of a changeset, and keeps review records, research cache and usage in the Git directory, where they stay local to the clone.
+    Resolves the Codex CLI and runs it with a timeout, identifies a changeset by its base and result Git trees, runs the deterministic checks and the Codex review on an exported snapshot of a changeset, and keeps review records and usage in the Git directory, where they stay local to the clone.
 
 .EXAMPLE
     . (Join-Path $PSScriptRoot 'AgentTools.ps1')
@@ -28,7 +28,7 @@ function Write-AIMessage {
         Shows a status message to the person running the workflow.
 
     .DESCRIPTION
-        Writes the message to the information stream and displays it, so it reaches the console like Write-AIMessage but never the success pipeline that callers capture.
+        Writes the message to the information stream and displays it, so it reaches the console but never the success pipeline that callers capture.
 
     .PARAMETER Message
         The message text.
@@ -58,7 +58,7 @@ function Invoke-AIProcess {
         Starts the program without a shell, passes each argument separately, writes the input text to standard input and closes it, and reads standard output and error as UTF-8. When the timeout passes, also while the input is still being written to a process that does not read it, the process tree is killed before standard input is closed.
         A process that is still running when the function fails is killed as well.
         The timeout also bounds reading the output: when a descendant keeps standard output or error open after the program has exited, the call returns as timed out instead of waiting for it.
-        On Windows, a .cmd or .bat launcher such as an npm shim is started by CreateProcess through cmd.exe, with the same redirection and timeout; the tests run every fake agent that way.
+        On Windows, a .cmd or .bat launcher such as an npm shim is started by CreateProcess through cmd.exe, with the same redirection and timeout; the tests run the fake Codex that way.
         Agent processes get AI_AGENT_ACTIVE=1 in their environment, so a workflow script that they start refuses to run.
 
     .PARAMETER FilePath
@@ -307,7 +307,7 @@ function Get-AIStateDirectory {
         Returns a directory for workflow state inside the Git directory.
 
     .DESCRIPTION
-        Review records, the research cache, the usage log and the write lock live in <git common dir>/ai, which is never committed and is shared by all worktrees.
+        Review records and the usage log live in <git common dir>/ai, which is never committed and is shared by all worktrees.
 
     .PARAMETER RepositoryRoot
         The repository root.
@@ -451,92 +451,6 @@ function Get-AIChangeset {
         Commit   = $commitId
         Files    = @($names -split "`n" | Where-Object { $_ })
     }
-}
-
-function Get-AIWorkingTreeId {
-    <#
-    .SYNOPSIS
-        Returns a tree ID for the current content of the working tree.
-
-    .DESCRIPTION
-        Adds every tracked and untracked, not ignored file to a temporary copy of the index and writes it as a tree.
-        Two equal IDs mean that no file changed in between.
-        The real index is not touched.
-
-    .PARAMETER RepositoryRoot
-        The repository root.
-
-    .EXAMPLE
-        Get-AIWorkingTreeId -RepositoryRoot $root
-
-    .OUTPUTS
-        System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$RepositoryRoot
-    )
-    $index = Join-Path ([IO.Path]::GetTempPath()) ("ai-index-" + [guid]::NewGuid().ToString('N'))
-    try {
-        $realIndex = Invoke-AIGit -ArgumentList 'rev-parse', '--path-format=absolute', '--git-path', 'index' -WorkingDirectory $RepositoryRoot
-        if (Test-Path -LiteralPath $realIndex) {
-            Copy-Item -LiteralPath $realIndex -Destination $index
-        }
-        $environment = @{ GIT_INDEX_FILE = $index }
-        $null = Invoke-AIGit -ArgumentList 'add', '--all', '--', '.' -WorkingDirectory $RepositoryRoot -Environment $environment
-        Invoke-AIGit -ArgumentList 'write-tree' -WorkingDirectory $RepositoryRoot -Environment $environment
-    }
-    finally {
-        Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue
-    }
-}
-
-function Get-AIChangedPath {
-    <#
-    .SYNOPSIS
-        Lists the files that differ between two trees.
-
-    .DESCRIPTION
-        Returns the repository-relative paths, with forward slashes, of files that were added, changed or removed.
-
-    .PARAMETER RepositoryRoot
-        The repository root.
-
-    .PARAMETER Before
-        The earlier tree.
-
-    .PARAMETER After
-        The later tree.
-
-    .EXAMPLE
-        Get-AIChangedPath -RepositoryRoot $root -Before $before -After $after
-
-    .OUTPUTS
-        System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$RepositoryRoot,
-        [Parameter(Mandatory)]
-        [string]$Before,
-        [Parameter(Mandatory)]
-        [string]$After
-    )
-    if ($Before -eq $After) {
-        return
-    }
-    $names = Invoke-AIGit -ArgumentList 'diff', '--name-only', '--no-renames', $Before, $After -WorkingDirectory $RepositoryRoot
-    $names -split "`n" | Where-Object { $_ }
 }
 
 function Test-AIPathMatch {
@@ -853,82 +767,6 @@ function Add-AIUsage {
     }
     $path = Join-Path (Get-AIStateDirectory -RepositoryRoot $RepositoryRoot) 'usage.jsonl'
     Add-Content -LiteralPath $path -Value ($entry | ConvertTo-Json -Compress -Depth 5) -Encoding utf8NoBOM
-}
-
-function Enter-AIWriteLock {
-    <#
-    .SYNOPSIS
-        Takes the lock that marks an agent other than Claude as changing files.
-
-    .DESCRIPTION
-        Creates <git common dir>/ai/agent.lock exclusively.
-        While it is held, a second writing agent and the pre-commit gate refuse to start.
-        The lock is released by disposing the returned stream, and the operating system releases it when the process ends.
-
-    .PARAMETER RepositoryRoot
-        The repository root.
-
-    .EXAMPLE
-        $lock = Enter-AIWriteLock -RepositoryRoot $root; try { } finally { $lock.Dispose() }
-
-    .OUTPUTS
-        System.IO.FileStream
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$RepositoryRoot
-    )
-    $path = Join-Path (Get-AIStateDirectory -RepositoryRoot $RepositoryRoot) 'agent.lock'
-    if (Test-AIWriteLock -RepositoryRoot $RepositoryRoot) {
-        throw "Another agent is changing files in this repository ($path)."
-    }
-    [IO.FileStream]::new($path, [IO.FileMode]::CreateNew, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
-}
-
-function Test-AIWriteLock {
-    <#
-    .SYNOPSIS
-        Tests whether another process holds the agent write lock.
-
-    .DESCRIPTION
-        A lock file that can be opened exclusively is left over from a process that ended without removing it, so it is deleted and reported as free.
-
-    .PARAMETER RepositoryRoot
-        The repository root.
-
-    .EXAMPLE
-        Test-AIWriteLock -RepositoryRoot $root
-
-    .OUTPUTS
-        System.Boolean
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$RepositoryRoot
-    )
-    $path = Join-Path (Get-AIStateDirectory -RepositoryRoot $RepositoryRoot) 'agent.lock'
-    if (-not (Test-Path -LiteralPath $path)) {
-        return $false
-    }
-    try {
-        $stream = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
-        $stream.Dispose()
-        Remove-Item -LiteralPath $path -Force
-        $false
-    }
-    catch [IO.IOException] {
-        $true
-    }
 }
 
 function Invoke-AICheck {

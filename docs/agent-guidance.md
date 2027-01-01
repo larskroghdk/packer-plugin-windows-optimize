@@ -9,12 +9,11 @@ How the instruction files are laid out and how each coding agent finds them.
 | `.agents/skills/<name>/SKILL.md` | Task procedures (`add-optimization`, `add-protection-rule`, `support-windows-release`, `release-plugin`) | Codex as repository skills; others read the file explicitly |
 | [CLAUDE.md](../CLAUDE.md) | Imports the root files and adds Claude-only notes | Claude Code |
 | `.claude/agents/*.md` | Three read-only reviewer subagents | Claude Code |
-| [.github/copilot-instructions.md](../.github/copilot-instructions.md) | Points Copilot at AGENTS.md and sets its role | GitHub Copilot |
+| [.github/copilot-instructions.md](../.github/copilot-instructions.md) | Points Copilot at AGENTS.md | GitHub Copilot |
 | `.github/instructions/*.instructions.md` | Path-specific rules, such as for workflows | GitHub Copilot |
-| [GEMINI.md](../GEMINI.md) | Imports the root instructions and sets Gemini's role | Gemini CLI |
-| `.claude/commands/*.md` | `/research`, `/docs` and `/review` | Claude Code |
+| `.claude/commands/*.md` | `/review` | Claude Code |
 | `.claude/settings.json` | Denies hook bypasses and `.git` writes | Claude Code |
-| `scripts/ai/`, `.githooks/` | Agent orchestration and the Codex review gate ([ai-development.md](ai-development.md)) | Everyone |
+| `scripts/ai/`, `.githooks/` | The Codex review gate ([ai-development.md](ai-development.md)) | Everyone |
 
 Each rule has one home. Don't copy rules into a skill or a tool-specific file. Link to them instead.
 

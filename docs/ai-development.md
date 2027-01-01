@@ -1,12 +1,11 @@
 # AI-assisted development
 
-Four agent CLIs work on this repository with fixed roles. The rules for agents are in [AGENTS.md](../AGENTS.md#agent-workflow); this page covers setup, the scripts, enforcement and troubleshooting.
+Claude Code writes changes and Codex reviews every commit through a Git hook. The rules for agents are in [AGENTS.md](../AGENTS.md#agent-workflow). This page covers setup, the scripts, enforcement and troubleshooting.
+
+**The hooks are optional for human contributors.** Nothing in the repository installs them for you, and a pull request needs only `make check` and CI. CI is authoritative.
 
 ```text
-Claude Code (lead) ──▶ Gemini (on-demand research, read-only)
-       │           ──▶ Copilot (docs and .github, scoped writes)
-       ▼
-deterministic checks ──▶ Codex review (pre-commit) ──▶ commit ──▶ pre-push check ──▶ CI
+change ──▶ deterministic checks ──▶ Codex review (pre-commit) ──▶ commit ──▶ pre-push check ──▶ CI
 ```
 
 ## Setup
@@ -15,8 +14,6 @@ deterministic checks ──▶ Codex review (pre-commit) ──▶ commit ──
 | --- | --- | --- | --- |
 | PowerShell | 7.2 or later | `winget install Microsoft.PowerShell` | — |
 | Codex CLI | 0.167.0 | See the [Codex CLI docs](https://developers.openai.com/codex/cli) | `codex login` |
-| Gemini CLI | 0.67.0 | `npm install -g @google/gemini-cli` | Set `GEMINI_API_KEY` as a user environment variable (pay-as-you-go key) |
-| Copilot CLI | 1.0.114 | `npm install -g @github/copilot` | Run `copilot` once and sign in |
 | Pester | 5.6.1 or later | `Install-Module Pester -RequiredVersion 5.6.1 -Scope CurrentUser` | — |
 
 Then, from the repository root:
@@ -26,7 +23,7 @@ pwsh -NoProfile -File scripts/ai/Invoke-AgentWorkflow.ps1 -Stage InstallHooks
 pwsh -NoProfile -File scripts/ai/Test-AgentEnvironment.ps1 -Live
 ```
 
-`Test-AgentEnvironment.ps1` checks installation, versions, authentication and the hooks without printing credentials. `-Live` sends one short prompt to each agent. Codex and the hooks are required; Gemini and Copilot are optional, and only their scripts fail without them.
+`Test-AgentEnvironment.ps1` checks installation, versions, authentication and the hooks without printing credentials. `-Live` sends Codex one short prompt.
 
 Never put a key in the repository, in `settings.psd1` or on a command line. The scripts pass prompts on standard input or in temporary files, and the usage log holds counts only.
 
@@ -38,11 +35,9 @@ All scripts are in `scripts/ai`, need PowerShell 7.2, and read their limits from
 | --- | --- |
 | `Invoke-CodexReview.ps1 [-Commit <sha>] [-Force]` | Runs the matching checks and the Codex review on the staged changes or one commit, and stores the result |
 | `Invoke-AgentWorkflow.ps1 -Stage PreCommit\|PrePush\|Status\|InstallHooks` | The hook entry points, the approval status of the staged changes, and hook installation |
-| `Invoke-GeminiResearch.ps1 -Question <text> \| -QuestionFile <path>` | Read-only research with caching and token accounting |
-| `Invoke-CopilotMaintenance.ps1 -Task <text> \| -TaskFile <path>` | Documentation and `.github/` changes with enforced scope |
 | `Test-AgentEnvironment.ps1 [-Live]` | Readiness report |
 
-In Claude Code, `/research`, `/docs` and `/review` run the first, third and fourth scripts.
+In Claude Code, `/review` runs the first script.
 
 ### Codex review
 
@@ -58,25 +53,17 @@ The pre-merge-commit hook runs the same gate for an automatic merge, and a merge
 
 The pre-push hook lists the outgoing commits and requires approving records that lead from each commit's first parent tree to its tree, for merge commits too. Usually that is the commit's own record. An amended commit is covered by the chain of the original commit's record and the amendment's record, which the pre-commit hook created; each of those reviews saw the complete resulting tree. The hook never starts a review. Commits made with `--no-verify`, and rebases that changed a commit's parent, need `Invoke-CodexReview.ps1 -Commit <sha>` before they can be pushed.
 
-### Gemini research
-
-Gemini runs headless with `--approval-mode plan` (read-only), `-o json` and `--skip-trust`, which trusts this workspace for that session only. It reads [GEMINI.md](../GEMINI.md), which imports AGENTS.md and INVARIANTS.md. The script fingerprints the working tree before and after with a temporary index and fails if any file changed. Answers are cached in `.git/ai/research` per question, model and working-tree content for `CacheDays`, so any local edit asks again. Token counts are always logged. Set `InputUsdPerMillionTokens` and `OutputUsdPerMillionTokens` to your model's prices to get cost estimates; they are 0 by default because prices change.
-
-### Copilot maintenance
-
-Copilot runs headless with `--no-ask-user`, writes allowed only for `WriteRules`, and `DenyTools` (commit, push, tag, reset, rebase, checkout, `gh`, `.git` writes) denied. Deny rules win over allow rules, and without a prompt any other state-changing command is refused. The script holds `.git/ai/agent.lock` during the run, which blocks a second writing agent and the pre-commit hook. Afterwards it fails if `HEAD` moved or a file outside `AllowedPathPatterns` changed. Copilot's changes stay uncommitted and are reviewed by Codex with the rest of the changeset. Premium requests and tokens are logged.
-
 ### Loops, retries and costs
 
 - Every agent process gets `AI_AGENT_ACTIVE=1`. The scripts and hooks refuse to run when it is set, so an agent cannot start another agent or commit through the hooks.
 - Each call has a timeout and at most `MaxAttempts` attempts. A timeout is not retried.
-- `.git/ai/usage.jsonl` has one line per call with tokens, premium requests, duration and outcome. Summarize it with:
+- `.git/ai/usage.jsonl` has one line per call with tokens, duration and outcome. Summarize it with:
 
   ```powershell
   Get-Content .git/ai/usage.jsonl | ConvertFrom-Json | Group-Object agent | Select-Object Name, Count
   ```
 
-- Gemini and Copilot run only when Claude asks them. Codex runs once per distinct staged changeset.
+- Codex runs once per distinct staged changeset.
 
 ## Enforcement and its limits
 
@@ -114,7 +101,7 @@ The authoritative controls are on GitHub:
 
 ## Testing the workflow
 
-`make test-ai` runs [test/ai/AgentWorkflow.Tests.ps1](../test/ai/AgentWorkflow.Tests.ps1). Each test builds a throwaway repository with a bare remote in Pester's TestDrive and puts [FakeAgent.ps1](../test/ai/FakeAgent.ps1) on PATH as `codex`, `gemini` and `copilot`. The tests make real commits and pushes and cover approval, rejection, a high finding with an approve verdict, Codex failure, malformed answers and wrong field types, timeouts, a missing CLI, failing checks, unstaged edits, staged settings that differ from the working tree, path-limited commits, an index that changes during the review, approval reuse and invalidation, nested agents, the write lock, pushes with missing or rejected reviews, automatic merges and merges with unreviewed resolution edits, Gemini plan mode, caching, file changes and API errors, Copilot scope, deny rules and commits, and the environment check. They make no network calls.
+`make test-ai` runs [test/ai/AgentWorkflow.Tests.ps1](../test/ai/AgentWorkflow.Tests.ps1). Each test builds a throwaway repository with a bare remote in Pester's TestDrive and puts [FakeAgent.ps1](../test/ai/FakeAgent.ps1) on PATH as `codex`. The tests make real commits and pushes and cover approval, rejection, a high finding with an approve verdict, Codex failure, malformed answers and wrong field types, timeouts, a missing CLI, failing checks, unstaged edits, staged settings that differ from the working tree, path-limited commits, an index that changes during the review, approval reuse and invalidation, nested agents, pushes with missing or rejected reviews, automatic merges, merges with unreviewed resolution edits, and the environment check. They make no network calls.
 
 ## Troubleshooting
 
@@ -127,7 +114,4 @@ The authoritative controls are on GitHub:
 | `Check '<name>' failed` | Run the check locally (`make check`) and fix it. Checks run on the staged snapshot, so stage the fix. |
 | `These commits have no approving Codex review` on push | Run `Invoke-CodexReview.ps1 -Commit <sha>` for each listed commit. |
 | Hooks don't run on Linux or macOS | The hooks must be executable; they are stored with mode 100755. Check `ls -l .githooks`. |
-| `Another agent is changing files` | A Copilot run is in progress. If none is, the lock is stale; it is removed automatically when no process holds it. |
 | `started by an agent process` | An agent tried to commit or start another agent. Return the result to Claude and commit from there. |
-| Gemini exits with code 55 | The workspace is not trusted; the script passes `--skip-trust`, so check that you run a current Gemini CLI. |
-| `Gemini changed files during read-only research` | Inspect `git status`, revert the listed files and report the run. |

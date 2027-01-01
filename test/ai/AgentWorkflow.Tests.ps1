@@ -5,7 +5,7 @@
     Pester tests for the agent workflow scripts and Git hooks.
 
 .DESCRIPTION
-    Each test builds a throwaway Git repository in TestDrive with a copy of scripts/ai and .githooks, settings with one cheap check, and FakeAgent.ps1 standing in for codex, gemini and copilot on PATH.
+    Each test builds a throwaway Git repository in TestDrive with a copy of scripts/ai and .githooks, settings with one cheap check, and FakeAgent.ps1 standing in for codex on PATH.
     The tests run real git commits and pushes against a local bare remote, so the hooks, review records, approval policy and failure handling are exercised end to end without network access or real agent calls.
 
 .EXAMPLE
@@ -25,15 +25,13 @@ BeforeAll {
     Remove-Item Env:AI_AGENT_ACTIVE -ErrorAction SilentlyContinue
     $script:fakeBin = Join-Path $TestDrive 'bin'
     $null = New-Item -ItemType Directory -Path $fakeBin
-    foreach ($name in 'codex', 'gemini', 'copilot') {
-        if ($IsWindows) {
-            Set-Content -LiteralPath (Join-Path $fakeBin "$name.cmd") -Value "@`"$pwshPath`" -NoProfile -NonInteractive -File `"$fakeAgent`" $name %*" -Encoding ascii
-        }
-        else {
-            $path = Join-Path $fakeBin $name
-            Set-Content -LiteralPath $path -Value "#!/bin/sh`nexec `"$pwshPath`" -NoProfile -NonInteractive -File `"$fakeAgent`" $name `"`$@`"" -Encoding ascii
-            & chmod +x $path
-        }
+    if ($IsWindows) {
+        Set-Content -LiteralPath (Join-Path $fakeBin 'codex.cmd') -Value "@`"$pwshPath`" -NoProfile -NonInteractive -File `"$fakeAgent`" codex %*" -Encoding ascii
+    }
+    else {
+        $path = Join-Path $fakeBin 'codex'
+        Set-Content -LiteralPath $path -Value "#!/bin/sh`nexec `"$pwshPath`" -NoProfile -NonInteractive -File `"$fakeAgent`" codex `"`$@`"" -Encoding ascii
+        & chmod +x $path
     }
     $env:PATH = $fakeBin + [IO.Path]::PathSeparator + $env:PATH
 
@@ -69,7 +67,7 @@ BeforeAll {
             Creates a repository with the workflow scripts, hooks and test settings.
 
         .DESCRIPTION
-            Copies scripts/ai and .githooks from the source tree, writes settings that use the fake agents and one check that fails when a file named FAIL exists, makes an initial commit without hooks, installs the hooks and adds a bare remote.
+            Copies scripts/ai and .githooks from the source tree, writes settings that use the fake Codex and one check that fails when a file named FAIL exists, makes an initial commit without hooks, installs the hooks and adds a bare remote.
 
         .PARAMETER CodexCommand
             The Codex command name in the settings.
@@ -102,8 +100,6 @@ BeforeAll {
         $settings = @"
 @{
     Codex = @{ Command = '$CodexCommand'; Model = ''; TimeoutSeconds = $CodexTimeoutSeconds; MaxAttempts = 1; MaxDiffBytes = 100000; BlockingSeverities = @('critical', 'high') }
-    Gemini = @{ Command = 'gemini'; Model = ''; TimeoutSeconds = 300; MaxAttempts = 1; CacheDays = 7; InputUsdPerMillionTokens = 1; OutputUsdPerMillionTokens = 10 }
-    Copilot = @{ Command = 'copilot'; Model = ''; TimeoutSeconds = 300; MaxAiCredits = 0; WriteRules = @('*.md', 'docs/**'); AllowedPathPatterns = @('*.md', 'docs/*'); DenyTools = @('shell(git commit)', 'shell(git push)') }
     CheckTimeoutSeconds = 300
     Checks = @(
         @{ Name = 'fail marker'; Paths = @('*'); Command = @('pwsh', '-NoProfile', '-Command', 'if (Test-Path FAIL) { exit 1 }') }
@@ -160,13 +156,13 @@ BeforeAll {
     function Get-AgentCall {
         <#
         .SYNOPSIS
-            Returns the logged calls of one fake agent.
+            Returns the logged Codex calls.
 
         .DESCRIPTION
-            Reads FAKE_AGENT_LOG and keeps the lines of the agent, ignoring --version probes.
+            Reads FAKE_AGENT_LOG, ignoring the --version and login probes.
 
         .PARAMETER Agent
-            codex, gemini or copilot.
+            The name the fake was called with.
 
         .EXAMPLE
             Get-AgentCall -Agent codex
@@ -224,7 +220,7 @@ BeforeAll {
 
 AfterAll {
     $env:PATH = $savedPath
-    Remove-Item Env:FAKE_AGENT_LOG, Env:FAKE_STAGE_REPO, Env:FAKE_CODEX_MODE, Env:FAKE_GEMINI_MODE, Env:FAKE_COPILOT_MODE, Env:AI_AGENT_ACTIVE -ErrorAction SilentlyContinue
+    Remove-Item Env:FAKE_AGENT_LOG, Env:FAKE_STAGE_REPO, Env:FAKE_CODEX_MODE, Env:AI_AGENT_ACTIVE -ErrorAction SilentlyContinue
 }
 
 Describe 'Pre-commit Codex gate' {
@@ -359,19 +355,6 @@ Describe 'Pre-commit Codex gate' {
         $result.ExitCode | Should -Not -Be 0
         $result.Output | Should -Match 'started by an agent process'
         (Get-AgentCall -Agent codex).Count | Should -Be 0
-    }
-    It 'refuses while another agent holds the write lock' {
-        . (Join-Path $repo 'scripts/ai/AgentTools.ps1')
-        $lock = Enter-AIWriteLock -RepositoryRoot $repo
-        try {
-            Add-StagedChange -Name 'main.txt'
-            $result = Invoke-Git commit -m 'during copilot'
-        }
-        finally {
-            $lock.Dispose()
-        }
-        $result.ExitCode | Should -Not -Be 0
-        $result.Output | Should -Match 'Another agent is changing files'
     }
 }
 
@@ -555,81 +538,11 @@ Describe 'Pre-push verification' {
     }
 }
 
-Describe 'Gemini research' {
-    BeforeEach {
-        Initialize-TestRepository
-        $env:FAKE_GEMINI_MODE = 'answer'
-    }
-    It 'runs read-only in plan mode with JSON output, reports cost and caches the answer' {
-        $first = Invoke-Script Invoke-GeminiResearch.ps1 -Question 'How is WinRM protected?'
-        $first.ExitCode | Should -Be 0 -Because $first.Output
-        $first.Output | Should -Match 'Fake research answer'
-        $first.Output | Should -Match '1000 input and 250 output tokens'
-        $first.Output | Should -Match 'estimated USD 0.0035'
-        $calls = Get-AgentCall -Agent gemini
-        $calls.Count | Should -Be 1
-        $calls[0] | Should -Match '--approval-mode plan -o json'
-        $calls[0] | Should -Not -Match 'WinRM'
-        $second = Invoke-Script Invoke-GeminiResearch.ps1 -Question 'How is WinRM protected?'
-        $second.Output | Should -Match 'Cached Gemini answer'
-        (Get-AgentCall -Agent gemini).Count | Should -Be 1
-    }
-    It 'asks again when the working tree changed after the cached answer' {
-        (Invoke-Script Invoke-GeminiResearch.ps1 -Question 'What does main.txt hold?').ExitCode | Should -Be 0
-        Set-Content -LiteralPath (Join-Path $repo 'notes.txt') -Value 'uncommitted edit'
-        $again = Invoke-Script Invoke-GeminiResearch.ps1 -Question 'What does main.txt hold?'
-        $again.ExitCode | Should -Be 0 -Because $again.Output
-        $again.Output | Should -Not -Match 'Cached Gemini answer'
-        (Get-AgentCall -Agent gemini).Count | Should -Be 2
-    }
-    It 'fails when Gemini changes a file' {
-        $env:FAKE_GEMINI_MODE = 'modify'
-        $result = Invoke-Script Invoke-GeminiResearch.ps1 -Question 'Anything'
-        $result.ExitCode | Should -Not -Be 0
-        $result.Output | Should -Match 'changed files during read-only research: gemini-was-here.txt'
-    }
-    It 'fails without an answer when Gemini reports an API error' {
-        $env:FAKE_GEMINI_MODE = 'fail'
-        $result = Invoke-Script Invoke-GeminiResearch.ps1 -Question 'Anything'
-        $result.ExitCode | Should -Not -Be 0
-        $result.Output | Should -Match 'API key not valid'
-    }
-}
-
-Describe 'Copilot maintenance' {
-    BeforeEach {
-        Initialize-TestRepository
-    }
-    It 'allows documentation changes and passes the write and deny rules' {
-        $env:FAKE_COPILOT_MODE = 'docs'
-        $result = Invoke-Script Invoke-CopilotMaintenance.ps1 -Task 'Document the setup.'
-        $result.ExitCode | Should -Be 0 -Because $result.Output
-        $result.Output | Should -Match 'Copilot changed: docs/fake.md'
-        $call = (Get-AgentCall -Agent copilot)[0]
-        $call | Should -Match '--allow-tool write\(docs/\*\*\)'
-        $call | Should -Match '--deny-tool shell\(git push\)'
-        $call | Should -Match '--no-ask-user'
-        $call | Should -Not -Match 'Document the setup'
-    }
-    It 'fails when Copilot changes a file outside its scope' {
-        $env:FAKE_COPILOT_MODE = 'outside'
-        $result = Invoke-Script Invoke-CopilotMaintenance.ps1 -Task 'Anything'
-        $result.ExitCode | Should -Not -Be 0
-        $result.Output | Should -Match 'outside its scope: main.txt'
-    }
-    It 'fails when Copilot commits' {
-        $env:FAKE_COPILOT_MODE = 'commit'
-        $result = Invoke-Script Invoke-CopilotMaintenance.ps1 -Task 'Anything'
-        $result.ExitCode | Should -Not -Be 0
-        $result.Output | Should -Match 'moved HEAD'
-    }
-}
-
 Describe 'Environment check' {
     BeforeEach {
         Initialize-TestRepository
     }
-    It 'reports the hooks and the fake agents' {
+    It 'reports the hooks and the fake Codex' {
         $result = Invoke-Script Test-AgentEnvironment.ps1
         $result.ExitCode | Should -Be 0 -Because $result.Output
         $result.Output | Should -Match 'codex fake 1.0.0'

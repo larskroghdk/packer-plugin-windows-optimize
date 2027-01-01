@@ -8,7 +8,7 @@
     PreCommit runs the deterministic checks and the Codex review for the staged changes and blocks the commit unless the exact staged changeset is approved.
     The pre-commit and pre-merge-commit hooks both run it, so a merge result is reviewed against its first parent like any other commit.
     Before it allows the commit it reads the index again and blocks when the staged changes differ from the reviewed ones, because Git commits the index as it is after the hook.
-    It refuses while another agent holds the write lock, and when it was started by an agent process.
+    It refuses when it was started by an agent process.
     PrePush reads the refs that Git is about to push from standard input and blocks the push unless every outgoing commit, merge commits included, is covered by approving review records: either one for exactly its changeset, or a chain of approved changesets from its first parent tree to its tree, as an amended commit has.
     It does not start a review itself.
 
@@ -126,9 +126,6 @@ try {
         }
         'PreCommit' {
             Assert-AINotNested
-            if (Test-AIWriteLock -RepositoryRoot $root) {
-                throw 'Another agent is changing files in this repository. Commit after it has finished.'
-            }
             $settings = Get-AIConfiguration -RepositoryRoot $root
             $changeset = Get-AIChangeset -RepositoryRoot $root
             if ($changeset.BaseTree -eq $changeset.Tree) {

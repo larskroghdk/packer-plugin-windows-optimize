@@ -7,24 +7,6 @@
         MaxDiffBytes       = 400000
         BlockingSeverities = @('critical', 'high')
     }
-    Gemini              = @{
-        Command                   = 'gemini'
-        Model                     = ''
-        TimeoutSeconds            = 600
-        MaxAttempts               = 2
-        CacheDays                 = 7
-        InputUsdPerMillionTokens  = 0
-        OutputUsdPerMillionTokens = 0
-    }
-    Copilot             = @{
-        Command             = 'copilot'
-        Model               = ''
-        TimeoutSeconds      = 900
-        MaxAiCredits        = 0
-        WriteRules          = @('*.md', 'docs/**', '.github/**')
-        AllowedPathPatterns = @('*.md', 'docs/*', '.github/*')
-        DenyTools           = @('shell(git commit)', 'shell(git push)', 'shell(git tag)', 'shell(git reset)', 'shell(git rebase)', 'shell(git checkout)', 'shell(gh:*)', 'write(.git/**)')
-    }
     CheckTimeoutSeconds = 1200
     Checks              = @(
         @{ Name = 'gofmt'; Paths = @('*.go'); Command = @('gofmt', '-l', '.'); FailOnOutput = $true }
