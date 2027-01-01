@@ -472,9 +472,6 @@ var optimizations = []Optimization{
 
 // All returns a deep copy of every optimization in catalog order, so callers
 // can never change the embedded catalog.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func All() []Optimization {
 	out := make([]Optimization, len(optimizations))
 	for i, o := range optimizations {
@@ -488,9 +485,6 @@ func All() []Optimization {
 }
 
 // registryDWORD returns a change that sets a REG_DWORD below HKLM.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func registryDWORD(path, name string, data uint32) Change {
 	return Change{
 		Target: Target{Kind: KindRegistry, Path: path, Name: name},
@@ -499,25 +493,16 @@ func registryDWORD(path, name string, data uint32) Change {
 }
 
 // serviceStart returns a change that sets a service's start type.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func serviceStart(name, start string) Change {
 	return Change{Target: Target{Kind: KindService, Name: name}, Want: Value{Present: true, Data: start}}
 }
 
 // taskState returns a change that enables or disables a scheduled task.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func taskState(path, name, state string) Change {
 	return Change{Target: Target{Kind: KindScheduledTask, Path: path, Name: name}, Want: Value{Present: true, Data: state}}
 }
 
 // powerIndex returns the AC and DC changes that set a power setting to value.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func powerIndex(subgroup, setting string, value uint32) []Change {
 	data := strconv.FormatUint(uint64(value), 10)
 	var out []Change
@@ -531,9 +516,6 @@ func powerIndex(subgroup, setting string, value uint32) []Change {
 }
 
 // concat joins change lists.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func concat(lists ...[]Change) []Change {
 	var out []Change
 	for _, l := range lists {

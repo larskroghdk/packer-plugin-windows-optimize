@@ -54,9 +54,6 @@ type fakeGuest struct {
 // newFakeGuest returns a Windows Server 2022 Desktop Experience guest with
 // both power schemes installed, Balanced active, and every target in its
 // Windows default state.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func newFakeGuest(t *testing.T) *fakeGuest {
 	return &fakeGuest{
 		t:     t,
@@ -86,9 +83,6 @@ func newFakeGuest(t *testing.T) *fakeGuest {
 
 // value returns the current value of target, or the Windows default for its
 // kind when it was never set.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) value(target catalog.Target) catalog.Value {
 	if target.Kind == catalog.KindPowerScheme {
 		return catalog.Value{Present: true, Data: g.facts.Power.ActiveScheme}
@@ -110,9 +104,6 @@ func (g *fakeGuest) value(target catalog.Target) catalog.Value {
 }
 
 // set stores v as the value of target.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) set(target catalog.Target, v catalog.Value) {
 	if target.Kind == catalog.KindPowerScheme {
 		g.facts.Power.ActiveScheme = v.Data
@@ -122,13 +113,6 @@ func (g *fakeGuest) set(target catalog.Target, v catalog.Value) {
 }
 
 // Start runs cmd against the fake guest and reports its exit status.
-//
-// Returns:
-//   - error: ctx is done or intercept failed. Command failures are reported
-//     through the exit status.
-//
-// Author: Lars Krogh
-// Version: 1.1.0
 func (g *fakeGuest) Start(ctx context.Context, cmd *packer.RemoteCmd) error {
 	if g.intercept != nil {
 		if err := g.intercept(ctx, cmd.Command); err != nil {
@@ -152,13 +136,6 @@ func (g *fakeGuest) Start(ctx context.Context, cmd *packer.RemoteCmd) error {
 }
 
 // run executes one command line.
-//
-// Returns:
-//   - int: The exit status.
-//   - string: Output for stdout.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) run(command string) (int, string) {
 	if !g.restartAt.IsZero() && !time.Now().Before(g.restartAt) {
 		g.reboot()
@@ -190,13 +167,6 @@ func (g *fakeGuest) run(command string) (int, string) {
 }
 
 // action runs one guest action on its decoded input.
-//
-// Returns:
-//   - any: The result to encode as JSON.
-//   - error: The input cannot be decoded or the action is unknown.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) action(name string, input []byte) (any, error) {
 	switch name {
 	case "Detect":
@@ -249,9 +219,6 @@ func (g *fakeGuest) action(name string, input []byte) (any, error) {
 // apply sets each requested target, after checking the plugin's safety rules:
 // no protected or WinRM-dependency target, and every target already in the
 // rollback journal.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) apply(req []applyRequest) []plan.ApplyResult {
 	journal, err := plan.ParseJournal(g.journal)
 	if err != nil {
@@ -288,9 +255,6 @@ func (g *fakeGuest) apply(req []applyRequest) []plan.ApplyResult {
 }
 
 // reboot advances the boot time and puts back the values in revertOnReboot.
-//
-// Author: Lars Krogh
-// Version: 1.1.0
 func (g *fakeGuest) reboot() {
 	g.restartAt = time.Time{}
 	g.bootTime++
@@ -300,12 +264,6 @@ func (g *fakeGuest) reboot() {
 }
 
 // Upload stores the uploaded file.
-//
-// Returns:
-//   - error: Reading r failed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) Upload(path string, r io.Reader, _ *os.FileInfo) error {
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -318,12 +276,6 @@ func (g *fakeGuest) Upload(path string, r io.Reader, _ *os.FileInfo) error {
 }
 
 // Download writes a stored file to w.
-//
-// Returns:
-//   - error: The file does not exist.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) Download(path string, w io.Writer) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -336,31 +288,16 @@ func (g *fakeGuest) Download(path string, w io.Writer) error {
 }
 
 // UploadDir is not used by the plugin.
-//
-// Returns:
-//   - error: Always.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) UploadDir(string, string, []string) error {
 	return fmt.Errorf("UploadDir is not supported")
 }
 
 // DownloadDir is not used by the plugin.
-//
-// Returns:
-//   - error: Always.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) DownloadDir(string, string, []string) error {
 	return fmt.Errorf("DownloadDir is not supported")
 }
 
 // count returns how often the plugin ran action.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) count(action string) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -374,9 +311,6 @@ func (g *fakeGuest) count(action string) int {
 }
 
 // ran reports whether a command starting with prefix was run.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (g *fakeGuest) ran(prefix string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -389,9 +323,6 @@ func (g *fakeGuest) ran(prefix string) bool {
 }
 
 // toState converts a value to the guest's Inspect state.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func toState(id string, v catalog.Value) plan.State {
 	st := plan.State{ID: id, Present: v.Present}
 	if v.Type != "" {

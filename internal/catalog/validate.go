@@ -31,12 +31,6 @@ var (
 // whose prefix matches the category, complete documentation, a profile that
 // matches the classification, well-formed changes, and no target that two
 // optimizations could both set on the same system.
-//
-// Returns:
-//   - error: Every problem found, joined.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func Validate(all []Optimization) error {
 	var errs []error
 	seen := map[string]bool{}
@@ -54,12 +48,6 @@ func Validate(all []Optimization) error {
 }
 
 // validateOptimization checks one optimization on its own.
-//
-// Returns:
-//   - []error: The problems found.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func validateOptimization(o Optimization) []error {
 	var errs []error
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
@@ -126,12 +114,6 @@ func validateOptimization(o Optimization) []error {
 
 // validateChange checks that a change's target and value are well formed for
 // its kind.
-//
-// Returns:
-//   - error: The first problem found, or nil.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func validateChange(c Change) error {
 	t, v := c.Target, c.Want
 	if !v.Present {
@@ -195,12 +177,6 @@ func validateChange(c Change) error {
 // checkSharedTargets reports targets that two optimizations set while both can
 // apply to the same system. Such a pair would fight over the value and make
 // rollback ambiguous.
-//
-// Returns:
-//   - []error: One error per shared target.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func checkSharedTargets(all []Optimization) []error {
 	var errs []error
 	for i, a := range all {
@@ -221,9 +197,6 @@ func checkSharedTargets(all []Optimization) []error {
 }
 
 // overlap reports whether some system satisfies both applicability rules.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func overlap(a, b Applicability) bool {
 	installations := slices.ContainsFunc(a.Installations, func(i facts.Installation) bool { return slices.Contains(b.Installations, i) })
 	if !installations {

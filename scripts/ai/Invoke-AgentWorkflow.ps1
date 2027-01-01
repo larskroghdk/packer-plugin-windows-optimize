@@ -67,15 +67,8 @@ function Get-OutgoingCommit {
     .PARAMETER RemoteName
         The remote being pushed to.
 
-    .EXAMPLE
-        Get-OutgoingCommit -RepositoryRoot $root -PushLine $lines -RemoteName 'origin'
-
     .OUTPUTS
         System.String. Commit IDs, oldest first.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(

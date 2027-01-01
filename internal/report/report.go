@@ -145,9 +145,6 @@ type Input struct {
 
 // Build assembles the report from what the run produced, including when the
 // run failed early.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func Build(in Input) *Report {
 	r := &Report{
 		SchemaVersion: SchemaVersion,
@@ -199,9 +196,6 @@ func Build(in Input) *Report {
 
 // nonNil returns s, or an empty slice when s is nil, so the JSON has [] rather
 // than null.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func nonNil[T any](s []T) []T {
 	if s == nil {
 		return []T{}
@@ -210,9 +204,6 @@ func nonNil[T any](s []T) []T {
 }
 
 // system converts the guest facts and release to the report's system section.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func system(f *facts.Facts, rel *facts.Release) System {
 	s := System{
 		ProductName:     f.OS.ProductName,
@@ -233,9 +224,6 @@ func system(f *facts.Facts, rel *facts.Release) System {
 }
 
 // optimization converts a plan item to its report entry.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func optimization(it *plan.Item) Optimization {
 	o := it.Optimization
 	out := Optimization{
@@ -261,9 +249,6 @@ func optimization(it *plan.Item) Optimization {
 
 // change converts a change item to its report entry. withOptimization adds the
 // optimization ID, which the rollback section needs because it is flat.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func change(c *plan.ChangeItem, withOptimization bool) Change {
 	out := Change{
 		ID:       c.ID(),
@@ -285,13 +270,6 @@ func change(c *plan.ChangeItem, withOptimization bool) Change {
 }
 
 // JSON returns the report as indented JSON with a trailing newline.
-//
-// Returns:
-//   - []byte: The encoded report.
-//   - error: The report cannot be encoded.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Report) JSON() ([]byte, error) {
 	data, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
@@ -303,9 +281,6 @@ func (r *Report) JSON() ([]byte, error) {
 // SummaryLines returns the console summary: system, mode and profile, counts,
 // reboot state, then every optimization that is pending, skipped or failed,
 // and every warning.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Report) SummaryLines() []string {
 	mode := r.Mode
 	if r.Profile != "" {
@@ -348,9 +323,6 @@ func (r *Report) SummaryLines() []string {
 // describe returns the release, edition, installation type and build as one
 // line, without the parts that are unknown because detection failed or the
 // release is not supported.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (s System) describe() string {
 	if s.ProductName == "" && s.Release == "" {
 		return "not detected"
@@ -370,9 +342,6 @@ func (s System) describe() string {
 
 // describe returns the reason shown for an optimization in the summary, or its
 // name when there is no reason.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func describe(o Optimization) string {
 	if o.Reason != "" {
 		return o.Reason

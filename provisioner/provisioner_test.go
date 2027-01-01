@@ -23,26 +23,12 @@ import (
 const shortNamesValue = `registry:hklm\system\currentcontrolset\control\filesystem\ntfsdisable8dot3namecreation`
 
 // provision prepares a provisioner with cfg and runs it against g.
-//
-// Returns:
-//   - *report.Report: The report the run wrote.
-//   - error: The error Provision returned.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func provision(t *testing.T, g *fakeGuest, cfg map[string]any) (*report.Report, error) {
 	t.Helper()
 	return provisionContext(context.Background(), t, g, cfg)
 }
 
 // provisionContext is provision with a context the test controls.
-//
-// Returns:
-//   - *report.Report: The report the run wrote.
-//   - error: The error Provision returned.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func provisionContext(ctx context.Context, t *testing.T, g *fakeGuest, cfg map[string]any) (*report.Report, error) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "report.json")
@@ -69,9 +55,6 @@ func provisionContext(ctx context.Context, t *testing.T, g *fakeGuest, cfg map[s
 }
 
 // optimization returns the report entry for id.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func optimization(t *testing.T, r *report.Report, id string) report.Optimization {
 	t.Helper()
 	for _, o := range r.Optimizations {
@@ -85,9 +68,6 @@ func optimization(t *testing.T, r *report.Report, id string) report.Optimization
 
 // TestProvisionDryRunChangesNothing checks that a dry run inspects but never
 // writes the journal or applies anything.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionDryRunChangesNothing(t *testing.T) {
 	g := newFakeGuest(t)
 	r, err := provision(t, g, map[string]any{"profile": "vdi", "dry_run": true})
@@ -105,9 +85,6 @@ func TestProvisionDryRunChangesNothing(t *testing.T) {
 // TestProvisionApplyIsIdempotent applies the vdi profile, then runs it again
 // and checks that the second run changes nothing and the journal keeps the
 // first run's originals.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionApplyIsIdempotent(t *testing.T) {
 	g := newFakeGuest(t)
 	r, err := provision(t, g, map[string]any{"profile": "vdi"})
@@ -149,9 +126,6 @@ func TestProvisionApplyIsIdempotent(t *testing.T) {
 
 // TestProvisionRollback applies the vdi profile, rolls it back, and checks
 // that every target holds its original value and the journal is removed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionRollback(t *testing.T) {
 	g := newFakeGuest(t)
 	before := map[string]catalog.Value{}
@@ -198,9 +172,6 @@ func TestProvisionRollback(t *testing.T) {
 
 // TestProvisionRollbackKeepsFailedEntries checks that entries that cannot be
 // restored stay in the journal and fail the build.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionRollbackKeepsFailedEntries(t *testing.T) {
 	g := newFakeGuest(t)
 	if _, err := provision(t, g, map[string]any{"profile": "recommended"}); err != nil {
@@ -220,9 +191,6 @@ func TestProvisionRollbackKeepsFailedEntries(t *testing.T) {
 // TestProvisionRollbackKeepsValuesRevertedByRestart checks that a restored
 // value that the restart reverts keeps its journal entry, so the rollback can
 // be run again.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionRollbackKeepsValuesRevertedByRestart(t *testing.T) {
 	g := newFakeGuest(t)
 	if _, err := provision(t, g, map[string]any{"profile": "custom", "include": []string{"storage.short_names_off"}}); err != nil {
@@ -249,9 +217,6 @@ func TestProvisionRollbackKeepsValuesRevertedByRestart(t *testing.T) {
 
 // TestProvisionRollbackKeepsJournalWhenWinRMRegresses checks that the journal
 // is only reduced once WinRM is known to work.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionRollbackKeepsJournalWhenWinRMRegresses(t *testing.T) {
 	g := newFakeGuest(t)
 	if _, err := provision(t, g, nil); err != nil {
@@ -270,9 +235,6 @@ func TestProvisionRollbackKeepsJournalWhenWinRMRegresses(t *testing.T) {
 // TestProvisionRollbackStopsWhenWinRMIsUnknown checks that a rollback changes
 // nothing when the WinRM configuration could not be detected, and that its dry
 // run still inspects the journal.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionRollbackStopsWhenWinRMIsUnknown(t *testing.T) {
 	g := newFakeGuest(t)
 	if _, err := provision(t, g, nil); err != nil {
@@ -298,9 +260,6 @@ func TestProvisionRollbackStopsWhenWinRMIsUnknown(t *testing.T) {
 
 // TestProvisionCancelStillCleansUp checks that the guest working directory is
 // removed when the build is cancelled.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionCancelStillCleansUp(t *testing.T) {
 	g := newFakeGuest(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -321,9 +280,6 @@ func TestProvisionCancelStillCleansUp(t *testing.T) {
 
 // TestProvisionFailures checks that a change the guest rejects or does not
 // persist fails the build, unless fail_on_error is false.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionFailures(t *testing.T) {
 	mapsBroker := "service:mapsbroker"
 	g := newFakeGuest(t)
@@ -355,9 +311,6 @@ func TestProvisionFailures(t *testing.T) {
 
 // TestProvisionDetectsWinRMRegression checks that a change that breaks WinRM
 // fails the build even with fail_on_error false.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionDetectsWinRMRegression(t *testing.T) {
 	g := newFakeGuest(t)
 	g.breakWinRM = func(w *facts.WinRM) { w.Auth.Basic = false }
@@ -372,9 +325,6 @@ func TestProvisionDetectsWinRMRegression(t *testing.T) {
 
 // TestProvisionProtectsWinRMDependencies checks that a service WinRM depends
 // on is never changed, even when a profile selects it.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionProtectsWinRMDependencies(t *testing.T) {
 	g := newFakeGuest(t)
 	g.facts.WinRM.Dependencies = append(g.facts.WinRM.Dependencies, "MapsBroker")
@@ -397,9 +347,6 @@ func TestProvisionProtectsWinRMDependencies(t *testing.T) {
 // TestProvisionStopsWhenWinRMIsUnknown checks that nothing is changed when the
 // WinRM configuration could not be detected, and that a dry run still reports
 // the plan.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionStopsWhenWinRMIsUnknown(t *testing.T) {
 	g := newFakeGuest(t)
 	g.facts.WinRM = nil
@@ -429,9 +376,6 @@ func TestProvisionStopsWhenWinRMIsUnknown(t *testing.T) {
 // TestProvisionReboot checks that a restart is only performed when
 // reboot_if_required is set, and that values a restart reverts fail the
 // build.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionReboot(t *testing.T) {
 	cfg := map[string]any{"profile": "custom", "include": []string{"storage.short_names_off"}}
 	g := newFakeGuest(t)
@@ -466,9 +410,6 @@ func TestProvisionReboot(t *testing.T) {
 
 // TestProvisionRefusesUnsafeSessions checks the preconditions that are
 // checked before anything is changed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProvisionRefusesUnsafeSessions(t *testing.T) {
 	g := newFakeGuest(t)
 	g.facts.Session.IsElevated = false
@@ -501,9 +442,6 @@ func TestProvisionRefusesUnsafeSessions(t *testing.T) {
 
 // TestProvisionUnknownRelease checks that a build missing from the release
 // tables, newer or in between, is optimized with a warning.
-//
-// Author: Lars Krogh
-// Version: 1.1.0
 func TestProvisionUnknownRelease(t *testing.T) {
 	for _, build := range []int{18363, 26500} {
 		g := newFakeGuest(t)
@@ -523,9 +461,6 @@ func TestProvisionUnknownRelease(t *testing.T) {
 
 // TestReportDescribesRun checks the report fields that people and pipelines
 // read.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestReportDescribesRun(t *testing.T) {
 	g := newFakeGuest(t)
 	r, err := provision(t, g, nil)

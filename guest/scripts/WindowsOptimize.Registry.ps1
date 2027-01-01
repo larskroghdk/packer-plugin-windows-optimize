@@ -33,10 +33,6 @@ function Get-WORegistryRoot {
 
     .OUTPUTS
         Microsoft.Win32.RegistryKey
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     [OutputType([Microsoft.Win32.RegistryKey])]
@@ -56,15 +52,8 @@ function ConvertTo-WOUInt32 {
     .PARAMETER Value
         The Int32 value read from the registry.
 
-    .EXAMPLE
-        ConvertTo-WOUInt32 -Value -1
-
     .OUTPUTS
         System.UInt32
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     [OutputType([uint32])]
@@ -87,15 +76,8 @@ function ConvertTo-WOInt32 {
     .PARAMETER Value
         The unsigned DWORD value from the catalog.
 
-    .EXAMPLE
-        ConvertTo-WOInt32 -Value 4294967295
-
     .OUTPUTS
         System.Int32
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     [OutputType([int32])]
@@ -125,15 +107,8 @@ function Get-WORegistryValue {
     .PARAMETER Name
         The value name. An empty string reads the key's default value.
 
-    .EXAMPLE
-        Get-WORegistryValue -Root $root -Path 'SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'NtfsDisable8dot3NameCreation'
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with present, type and data.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -205,13 +180,6 @@ function Set-WORegistryValue {
 
     .PARAMETER Data
         The value data as a string.
-
-    .EXAMPLE
-        Set-WORegistryValue -Root $root -Path 'SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'NtfsDisable8dot3NameCreation' -Type REG_DWORD -Data '1'
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -265,13 +233,6 @@ function Remove-WORegistryValue {
 
     .PARAMETER Name
         The value name to delete.
-
-    .EXAMPLE
-        Remove-WORegistryValue -Root $root -Path 'SOFTWARE\Policies\Microsoft\Windows\DataCollection' -Name 'AllowTelemetry'
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(

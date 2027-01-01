@@ -32,13 +32,6 @@ type JournalEntry struct {
 
 // ParseJournal decodes the journal the guest returned. Empty data means there
 // is no journal yet.
-//
-// Returns:
-//   - *Journal: The journal, empty when there is none.
-//   - error: The data is not valid JSON or has an unknown schema version.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func ParseJournal(data []byte) (*Journal, error) {
 	j := &Journal{SchemaVersion: JournalSchemaVersion, Entries: []JournalEntry{}}
 	if len(bytes.TrimSpace(data)) == 0 {
@@ -59,12 +52,6 @@ func ParseJournal(data []byte) (*Journal, error) {
 // Record adds the original value of each change that is about to be applied.
 // A target that is already in the journal keeps its entry, so the journal
 // always holds the value from before the first run that changed it.
-//
-// Returns:
-//   - int: The number of entries added.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (j *Journal) Record(changes []*ChangeItem, now time.Time) int {
 	known := map[string]bool{}
 	for _, e := range j.Entries {
@@ -103,9 +90,6 @@ type Rollback struct {
 //
 // Parameters:
 //   - all: The optimization catalog.
-//
-// Author: Lars Krogh
-// Version: 1.1.0
 func NewRollback(j *Journal, all []catalog.Optimization) *Rollback {
 	known := map[string]bool{}
 	for _, o := range all {
@@ -137,9 +121,6 @@ func NewRollback(j *Journal, all []catalog.Optimization) *Rollback {
 // Evaluate compares each pending rollback change with the inspected state. A
 // target already at its original value is compliant, a target that no longer
 // exists is not applicable, and anything else stays pending.
-//
-// Author: Lars Krogh
-// Version: 1.1.0
 func (r *Rollback) Evaluate(states States) {
 	for _, c := range r.Pending() {
 		st, ok := states.Get(c.ID())
@@ -162,9 +143,6 @@ func (r *Rollback) Evaluate(states States) {
 }
 
 // Pending returns the rollback changes that still have to be applied.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Rollback) Pending() []*ChangeItem {
 	var out []*ChangeItem
 	for _, c := range r.Changes {
@@ -177,9 +155,6 @@ func (r *Rollback) Pending() []*ChangeItem {
 
 // Verify sets each pending rollback change to restored when the guest applied
 // it and the re-inspected value is the original one, and to failed otherwise.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Rollback) Verify(results ApplyResults, after States) {
 	for _, c := range r.Pending() {
 		verifyChange(c, results, after, ChangeRestored)
@@ -187,9 +162,6 @@ func (r *Rollback) Verify(results ApplyResults, after States) {
 }
 
 // Restored returns the rollback changes that were restored.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Rollback) Restored() []*ChangeItem {
 	var out []*ChangeItem
 	for _, c := range r.Changes {
@@ -203,9 +175,6 @@ func (r *Rollback) Restored() []*ChangeItem {
 // Reverify marks restored changes whose target no longer holds the original
 // value as failed. when is appended to the reason, for example "after
 // restart".
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Rollback) Reverify(current States, when string) {
 	for _, c := range r.Restored() {
 		reverifyChange(c, current, when)
@@ -214,9 +183,6 @@ func (r *Rollback) Reverify(current States, when string) {
 
 // Remaining returns the journal entries that still need restoring: those whose
 // rollback change failed or was not run.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Rollback) Remaining(j *Journal) *Journal {
 	done := map[string]bool{}
 	for _, c := range r.Changes {
@@ -235,9 +201,6 @@ func (r *Rollback) Remaining(j *Journal) *Journal {
 }
 
 // Count returns the number of rollback changes with status s.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Rollback) Count(s ChangeStatus) int {
 	n := 0
 	for _, c := range r.Changes {
@@ -250,9 +213,6 @@ func (r *Rollback) Count(s ChangeStatus) int {
 
 // RebootRequired reports whether a restored change needs a restart to take
 // full effect.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *Rollback) RebootRequired() bool {
 	for _, c := range r.Changes {
 		if c.Status == ChangeRestored && c.RebootRequired {

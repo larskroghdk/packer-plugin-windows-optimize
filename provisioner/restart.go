@@ -22,13 +22,6 @@ const (
 // Parameters:
 //   - changes: The verified changes whose targets are re-inspected.
 //   - reverify: Marks changes that no longer hold their value as failed.
-//
-// Returns:
-//   - error: The restart failed, the guest did not come back within
-//     restart_timeout, WinRM regressed, or re-inspection failed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) restartAndReverify(ctx context.Context, changes []*plan.ChangeItem, reverify func(plan.States, string)) error {
 	before, err := r.probe(ctx)
 	if err != nil {
@@ -62,13 +55,6 @@ func (r *run) restartAndReverify(ctx context.Context, changes []*plan.ChangeItem
 // differs from previousBootTime. restart_timeout bounds the whole wait, and
 // probeAttemptTimeout each attempt. After a failed attempt the guest scripts
 // are uploaded again, in case the restart removed the working directory.
-//
-// Returns:
-//   - error: Why the last attempt failed when the time is up, or the context
-//     error when the build is cancelled.
-//
-// Author: Lars Krogh
-// Version: 2.0.0
 func (r *run) waitForRestart(ctx context.Context, previousBootTime string) error {
 	waitCtx, cancel := context.WithTimeout(ctx, r.cfg.RestartTimeout)
 	defer cancel()
@@ -101,13 +87,6 @@ func (r *run) waitForRestart(ctx context.Context, previousBootTime string) error
 //
 // Parameters:
 //   - reinstall: Upload the guest scripts before probing.
-//
-// Returns:
-//   - error: The guest did not answer, or its boot time is still
-//     previousBootTime.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) probeNewBoot(ctx context.Context, previousBootTime string, reinstall bool) error {
 	ctx, cancel := context.WithTimeout(ctx, probeAttemptTimeout)
 	defer cancel()

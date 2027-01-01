@@ -18,9 +18,6 @@ var (
 
 // guestFacts returns facts for a guest with the Balanced and, when
 // highPerformance is set, High performance schemes installed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func guestFacts(highPerformance bool) *facts.Facts {
 	schemes := []string{balanced}
 	if highPerformance {
@@ -34,9 +31,6 @@ func guestFacts(highPerformance bool) *facts.Facts {
 }
 
 // item returns the plan item with the given optimization ID.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func item(t *testing.T, p *Plan, id string) *Item {
 	t.Helper()
 	for _, it := range p.Items {
@@ -49,9 +43,6 @@ func item(t *testing.T, p *Plan, id string) *Item {
 }
 
 // ids returns the optimization IDs in the plan.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func ids(p *Plan) []string {
 	var out []string
 	for _, it := range p.Items {
@@ -61,15 +52,9 @@ func ids(p *Plan) []string {
 }
 
 // str returns a pointer to s.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func str(s string) *string { return &s }
 
 // stateOf returns a state that holds v.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func stateOf(id string, v catalog.Value) State {
 	st := State{ID: id, Present: v.Present}
 	if v.Type != "" {
@@ -83,9 +68,6 @@ func stateOf(id string, v catalog.Value) State {
 
 // statesFor returns states in which every change of changes holds the value
 // value returns for it.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func statesFor(changes []*ChangeItem, value func(*ChangeItem) catalog.Value) States {
 	out := States{}
 	for _, c := range changes {
@@ -96,9 +78,6 @@ func statesFor(changes []*ChangeItem, value func(*ChangeItem) catalog.Value) Sta
 
 // original returns a plausible pre-optimization value for c that differs from
 // the wanted value.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func original(c *ChangeItem) catalog.Value {
 	switch c.Change.Target.Kind {
 	case catalog.KindRegistry:
@@ -118,15 +97,9 @@ func original(c *ChangeItem) catalog.Value {
 }
 
 // wanted returns the value c wants.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func wanted(c *ChangeItem) catalog.Value { return c.Change.Want }
 
 // okResults returns a successful apply result for every change.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func okResults(changes []*ChangeItem) ApplyResults {
 	out := ApplyResults{}
 	for _, c := range changes {
@@ -138,9 +111,6 @@ func okResults(changes []*ChangeItem) ApplyResults {
 // TestProfileSelection checks that each profile selects its own and the
 // smaller profiles' optimizations, never explicit-only ones, and that the
 // category filter applies.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProfileSelection(t *testing.T) {
 	all := catalog.All()
 	count := func(opts Options) int { return len(Build(all, opts, server2022, guestFacts(true)).Items) }
@@ -168,9 +138,6 @@ func TestProfileSelection(t *testing.T) {
 
 // TestIncludeExclude checks include patterns, exclude precedence, and that a
 // high-risk optimization is only selected by its exact ID.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestIncludeExclude(t *testing.T) {
 	all := catalog.All()
 	p := Build(all, Options{Profile: catalog.ProfileCustom, Include: []string{"storage.*"}}, server2022, guestFacts(true))
@@ -203,9 +170,6 @@ func TestIncludeExclude(t *testing.T) {
 // TestApplicability checks that optimizations for other installation types
 // or builds are unsupported with a reason, and that their changes are never
 // inspected.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestApplicability(t *testing.T) {
 	all := catalog.All()
 	p := Build(all, Options{Profile: catalog.ProfileVDI}, win11, guestFacts(true))
@@ -244,9 +208,6 @@ func TestApplicability(t *testing.T) {
 // TestPowerSchemeResolution checks that power settings are written to the
 // scheme that will be active: High performance when the plan activates it and
 // it is installed, the active scheme otherwise.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestPowerSchemeResolution(t *testing.T) {
 	all := catalog.All()
 	schemeOf := func(p *Plan) string {
@@ -284,9 +245,6 @@ func TestPowerSchemeResolution(t *testing.T) {
 
 // TestProtectSkipsWholeOptimization checks that a protected change skips the
 // whole optimization and that the dynamic WinRM rule fails closed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProtectSkipsWholeOptimization(t *testing.T) {
 	o := catalog.Optimization{
 		ID:       "services.example",
@@ -315,9 +273,6 @@ func TestProtectSkipsWholeOptimization(t *testing.T) {
 }
 
 // TestProtectStatic checks representative static rules.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestProtectStatic(t *testing.T) {
 	protected := []catalog.Change{
 		{Target: catalog.Target{Kind: catalog.KindService, Name: "WinRM"}, Want: catalog.Value{Present: true, Data: catalog.ServiceDisabled}},
@@ -353,9 +308,6 @@ func TestProtectStatic(t *testing.T) {
 // TestApplyCycleAndIdempotency runs evaluate, verify and a second evaluation
 // over the whole vdi profile and checks that a second run finds everything
 // compliant and changes nothing.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestApplyCycleAndIdempotency(t *testing.T) {
 	all := catalog.All()
 	opts := Options{Profile: catalog.ProfileVDI}
@@ -395,9 +347,6 @@ func TestApplyCycleAndIdempotency(t *testing.T) {
 
 // TestEvaluateOutcomes checks the item status for missing targets, inspection
 // failures, partial compliance and values that cannot be restored.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestEvaluateOutcomes(t *testing.T) {
 	build := func() (*Plan, *Item) {
 		p := Build(catalog.All(), Options{Profile: catalog.ProfileCustom, Include: []string{"services.xbox_server"}}, server2022, guestFacts(true))
@@ -453,9 +402,6 @@ func TestEvaluateOutcomes(t *testing.T) {
 
 // TestVerifyRequiresReinspection checks that a change is only applied when the
 // guest reported success and the value read back matches.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestVerifyRequiresReinspection(t *testing.T) {
 	cases := map[string]func(pending []*ChangeItem) (ApplyResults, States){
 		"guest failure": func(pending []*ChangeItem) (ApplyResults, States) {
@@ -489,9 +435,6 @@ func TestVerifyRequiresReinspection(t *testing.T) {
 }
 
 // TestReverify checks that a value reverted by a restart fails the item.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestReverify(t *testing.T) {
 	p := Build(catalog.All(), Options{Profile: catalog.ProfileCustom, Include: []string{"storage.short_names_off"}}, server2022, guestFacts(true))
 	p.Evaluate(statesFor(p.Pending(), original))
@@ -515,9 +458,6 @@ func TestReverify(t *testing.T) {
 }
 
 // TestCompare checks value comparison per kind.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestCompare(t *testing.T) {
 	reg := catalog.Change{Target: catalog.Target{Kind: catalog.KindRegistry, Path: "P", Name: "N"}, Want: catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "1"}}
 	absent := catalog.Change{Target: reg.Target, Want: catalog.Value{}}
@@ -551,9 +491,6 @@ func TestCompare(t *testing.T) {
 }
 
 // TestMatchPattern checks wildcard matching.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestMatchPattern(t *testing.T) {
 	tests := []struct {
 		pattern, id string

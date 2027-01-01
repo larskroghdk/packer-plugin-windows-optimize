@@ -7,9 +7,6 @@ import (
 
 // TestClassify checks release names, installation types and rejections for
 // every supported family and the unsupported cases.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestClassify(t *testing.T) {
 	server := func(build int, installation string) OS {
 		return OS{Major: 10, Build: build, ProductType: ProductTypeServer, InstallationType: installation, EditionID: "ServerDatacenter"}
@@ -51,9 +48,6 @@ func TestClassify(t *testing.T) {
 
 // TestClassifyRejects checks that unsupported systems are refused instead of
 // guessed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestClassifyRejects(t *testing.T) {
 	tests := map[string]OS{
 		"Windows 8.1":       {Major: 6, Minor: 3, Build: 9600, ProductType: ProductTypeWorkstation, InstallationType: "Client"},
@@ -72,9 +66,6 @@ func TestClassifyRejects(t *testing.T) {
 }
 
 // TestParse checks that GUIDs are lowered and incomplete facts are refused.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestParse(t *testing.T) {
 	f, err := Parse([]byte(`{"os":{"build":20348,"product_type":3},"power":{"active_scheme":"381B4222-F694-41F0-9685-FF5BB260DF2E","schemes":["381B4222-F694-41F0-9685-FF5BB260DF2E"]}}`))
 	if err != nil {
@@ -98,9 +89,6 @@ func TestParse(t *testing.T) {
 
 // TestParseProbe checks that a probe without a boot time is refused, because
 // restart detection depends on it.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestParseProbe(t *testing.T) {
 	if _, err := ParseProbe([]byte(`{"session":{"is_elevated":true}}`)); err == nil {
 		t.Error("probe without boot time accepted")
@@ -112,9 +100,6 @@ func TestParseProbe(t *testing.T) {
 }
 
 // healthyWinRM returns a typical Packer WinRM configuration.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func healthyWinRM() *WinRM {
 	return &WinRM{
 		ServiceStatus:    "Running",
@@ -128,9 +113,6 @@ func healthyWinRM() *WinRM {
 
 // TestWinRMRegressions checks that every kind of regression is reported and
 // that additions are not.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestWinRMRegressions(t *testing.T) {
 	probe := func(mutate func(*WinRM)) *Probe {
 		w := healthyWinRM()

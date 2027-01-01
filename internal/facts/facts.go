@@ -84,9 +84,6 @@ type Power struct {
 }
 
 // HasScheme reports whether the scheme GUID is installed, ignoring case.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Power) HasScheme(guid string) bool {
 	for _, s := range p.Schemes {
 		if strings.EqualFold(s, guid) {
@@ -98,14 +95,6 @@ func (p *Power) HasScheme(guid string) bool {
 
 // Parse decodes the Detect result and normalizes the power scheme GUIDs to
 // lower case.
-//
-// Returns:
-//   - *Facts: The decoded facts.
-//   - error: The data is not valid JSON, or the build or product type is
-//     missing, which means the guest could not identify the OS.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func Parse(data []byte) (*Facts, error) {
 	var f Facts
 	if err := json.Unmarshal(data, &f); err != nil {
@@ -124,7 +113,4 @@ func Parse(data []byte) (*Facts, error) {
 }
 
 // Version returns the full version as major.minor.build.revision.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (o OS) Version() string { return fmt.Sprintf("%d.%d.%d.%d", o.Major, o.Minor, o.Build, o.UBR) }

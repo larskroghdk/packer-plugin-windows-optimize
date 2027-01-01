@@ -10,9 +10,6 @@ import (
 )
 
 // restartConfig selects one optimization that needs a restart.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func restartConfig(timeout string) map[string]any {
 	return map[string]any{
 		"profile":            "custom",
@@ -24,9 +21,6 @@ func restartConfig(timeout string) map[string]any {
 
 // afterRestart returns an intercept function that calls probe for every Probe
 // action sent after the restart command.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func afterRestart(probe func(ctx context.Context) error) func(context.Context, string) error {
 	restarted := false
 	return func(ctx context.Context, command string) error {
@@ -42,9 +36,6 @@ func afterRestart(probe func(ctx context.Context) error) func(context.Context, s
 
 // TestRestartWaitsForNewBoot checks that lost connections and answers from the
 // system that is still shutting down don't count as a restart.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestRestartWaitsForNewBoot(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newFakeGuest(t)
@@ -72,9 +63,6 @@ func TestRestartWaitsForNewBoot(t *testing.T) {
 
 // TestRestartTimeout checks that restart_timeout bounds the wait, also when a
 // probe never returns.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestRestartTimeout(t *testing.T) {
 	tests := map[string]struct {
 		probe func(context.Context) error
@@ -116,9 +104,6 @@ func TestRestartTimeout(t *testing.T) {
 }
 
 // TestRestartCancelled checks that cancelling the build ends the wait.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestRestartCancelled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newFakeGuest(t)

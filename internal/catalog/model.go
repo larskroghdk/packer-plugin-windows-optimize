@@ -65,9 +65,6 @@ type Target struct {
 // ID returns the canonical, human-readable identifier of the target. It is
 // used in reports, in the rollback journal and to detect two optimizations
 // that set the same target.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (t Target) ID() string {
 	switch t.Kind {
 	case KindRegistry:
@@ -101,9 +98,6 @@ type Value struct {
 }
 
 // String describes the value for reports.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (v Value) String() string {
 	switch {
 	case !v.Present:
@@ -163,9 +157,6 @@ const (
 )
 
 // rank orders the cumulative profiles. ProfileNone and ProfileCustom rank 0.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p Profile) rank() int {
 	switch p {
 	case ProfileRecommended:
@@ -180,9 +171,6 @@ func (p Profile) rank() int {
 
 // Includes reports whether profile p contains an optimization whose lowest
 // profile is member.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p Profile) Includes(member Profile) bool {
 	return member.rank() > 0 && member.rank() <= p.rank()
 }
@@ -198,13 +186,6 @@ type Applicability struct {
 }
 
 // Check decides whether the optimization applies to release r.
-//
-// Returns:
-//   - bool: Whether it applies.
-//   - string: Why it does not apply, or "" when it does.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (a Applicability) Check(r facts.Release) (bool, string) {
 	if !slices.Contains(a.Installations, r.Installation) {
 		return false, fmt.Sprintf("applies to %s, not %s", joinInstallations(a.Installations), r.Installation)
@@ -222,9 +203,6 @@ func (a Applicability) Check(r facts.Release) (bool, string) {
 }
 
 // joinInstallations returns the installation types as a comma-separated list.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func joinInstallations(in []facts.Installation) string {
 	out := make([]string, len(in))
 	for i, v := range in {

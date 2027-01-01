@@ -31,9 +31,6 @@ type harness struct {
 // newHarness builds the plugin, installs it into a private plugin directory,
 // and reads the target from the environment. It skips the test when
 // WO_TEST_HOST is not set.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func newHarness(t *testing.T) *harness {
 	host := os.Getenv("WO_TEST_HOST")
 	if host == "" {
@@ -65,9 +62,6 @@ func newHarness(t *testing.T) *harness {
 // Parameters:
 //   - env: Extra environment variables. The failure message prints args but
 //     never env, so secrets belong here.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (h *harness) command(env []string, name string, args ...string) {
 	h.t.Helper()
 	cmd := exec.Command(name, args...)
@@ -83,12 +77,6 @@ func (h *harness) command(env []string, name string, args ...string) {
 // Parameters:
 //   - name: Names the report file, for example "apply".
 //   - vars: Template variables in addition to the connection settings.
-//
-// Returns:
-//   - *report.Report: The decoded report.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (h *harness) build(name string, vars map[string]string) *report.Report {
 	h.t.Helper()
 	path := filepath.Join(h.reports, name+".json")
@@ -116,9 +104,6 @@ func (h *harness) build(name string, vars map[string]string) *report.Report {
 
 // checkpoint creates a Hyper-V checkpoint of WO_TEST_HYPERV_VM, when set, so
 // the changes made by the test can be undone outside the plugin.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func checkpoint(t *testing.T) {
 	vm := os.Getenv("WO_TEST_HYPERV_VM")
 	if vm == "" {
@@ -134,9 +119,6 @@ func checkpoint(t *testing.T) {
 }
 
 // TestDryRun plans the vdi profile on the target without changing it.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestDryRun(t *testing.T) {
 	h := newHarness(t)
 	r := h.build("dry-run", map[string]string{"profile": "vdi", "dry_run": "true"})
@@ -150,9 +132,6 @@ func TestDryRun(t *testing.T) {
 
 // TestApplyIdempotentRollback applies a profile, applies it again, and rolls
 // it back. It changes the target and needs WO_TEST_ALLOW_CHANGES=yes.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestApplyIdempotentRollback(t *testing.T) {
 	if os.Getenv("WO_TEST_ALLOW_CHANGES") != "yes" {
 		t.Skip("this test changes the target; set WO_TEST_ALLOW_CHANGES=yes for a disposable VM")

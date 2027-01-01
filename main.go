@@ -19,9 +19,6 @@ var (
 
 // main registers the windows-optimize provisioner with the Packer plugin SDK
 // and serves it. It exits with status 1 when the plugin server fails.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func main() {
 	pluginVersion := sdkversion.NewPluginVersion(version, versionPrerelease, "")
 	provisioner.Version = pluginVersion.FormattedVersion()

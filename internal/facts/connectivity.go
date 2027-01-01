@@ -17,13 +17,6 @@ type Probe struct {
 }
 
 // ParseProbe decodes the Probe result.
-//
-// Returns:
-//   - *Probe: The decoded probe.
-//   - error: The data is not valid JSON or has no boot time.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func ParseProbe(data []byte) (*Probe, error) {
 	var p Probe
 	if err := json.Unmarshal(data, &p); err != nil {
@@ -42,12 +35,6 @@ func ParseProbe(data []byte) (*Probe, error) {
 // a disabled authentication method, or newly disallowed unencrypted traffic.
 // Additions are not regressions. When before is nil, only the probe error and
 // the elevation are checked.
-//
-// Returns:
-//   - []string: One description per regression, or nil if there are none.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func WinRMRegressions(before *WinRM, after *Probe) []string {
 	var out []string
 	if after.Error != nil {
@@ -99,9 +86,6 @@ func WinRMRegressions(before *WinRM, after *Probe) []string {
 
 // hasListener reports whether listeners contains an enabled listener with the
 // transport, address and port of want.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func hasListener(listeners []Listener, want Listener) bool {
 	for _, l := range listeners {
 		if strings.EqualFold(l.Transport, want.Transport) && strings.EqualFold(l.Address, want.Address) && l.Port == want.Port && l.Enabled {

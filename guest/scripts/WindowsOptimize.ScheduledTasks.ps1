@@ -34,15 +34,8 @@ function Get-WOScheduledTaskState {
     .PARAMETER TaskName
         The task name.
 
-    .EXAMPLE
-        Get-WOScheduledTaskState -TaskPath '\Microsoft\Windows\Maps\' -TaskName 'MapsToastTask'
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with present, type and data.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.1
     #>
     [CmdletBinding()]
     param(
@@ -84,13 +77,6 @@ function Set-WOScheduledTaskState {
 
     .PARAMETER State
         enabled or disabled.
-
-    .EXAMPLE
-        Set-WOScheduledTaskState -TaskPath '\Microsoft\Windows\Maps\' -TaskName 'MapsToastTask' -State 'disabled'
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(

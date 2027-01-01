@@ -73,9 +73,6 @@ type ChangeItem struct {
 }
 
 // ID returns the target ID of the change.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (c *ChangeItem) ID() string { return c.Change.Target.ID() }
 
 // Plan holds one item per selected optimization, in catalog order.
@@ -87,9 +84,6 @@ type Plan struct {
 // resolves power settings to the scheme that will be active, and applies the
 // protection rules. Items that pass are pending until Evaluate compares them
 // with the inspected state.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func Build(all []catalog.Optimization, opts Options, release facts.Release, f *facts.Facts) *Plan {
 	p := &Plan{}
 	for _, o := range all {
@@ -123,12 +117,6 @@ func Build(all []catalog.Optimization, opts Options, release facts.Release, f *f
 }
 
 // selection decides whether opts select o.
-//
-// Returns:
-//   - string: How the optimization was selected, or "" when it was not.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func selection(o catalog.Optimization, opts Options) string {
 	for _, pattern := range opts.Include {
 		if Includes(pattern, o) {
@@ -146,9 +134,6 @@ func selection(o catalog.Optimization, opts Options) string {
 
 // Includes reports whether the include pattern selects o. A high-risk
 // optimization is only selected by its exact ID, never by a wildcard.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func Includes(pattern string, o catalog.Optimization) bool {
 	if o.Classification == catalog.ClassHighRisk {
 		return strings.EqualFold(pattern, o.ID)
@@ -160,9 +145,6 @@ func Includes(pattern string, o catalog.Optimization) bool {
 // applied: the scheme a pending power_scheme change activates when it is
 // installed, otherwise the active scheme. It returns "" when the power
 // configuration is unknown.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Plan) targetScheme(f *facts.Facts) string {
 	if f == nil || f.Power == nil {
 		return ""
@@ -184,9 +166,6 @@ func (p *Plan) targetScheme(f *facts.Facts) string {
 // changes whose scheme is not installed as not applicable, and skips the whole
 // item when a protection rule objects to any of its changes. An optimization is
 // applied completely or not at all.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (it *Item) resolve(scheme string, f *facts.Facts) {
 	for _, c := range it.Changes {
 		t := &c.Change.Target
@@ -218,9 +197,6 @@ func (it *Item) resolve(scheme string, f *facts.Facts) {
 }
 
 // skip marks the item and every change in it as skipped.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (it *Item) skip(why string) {
 	it.Status, it.Reason = StatusSkipped, why
 	it.setChanges(ChangeSkipped, "the optimization was skipped")
@@ -228,9 +204,6 @@ func (it *Item) skip(why string) {
 
 // skipPendingChanges marks the changes that will not be applied because
 // another change of the optimization stopped it.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (it *Item) skipPendingChanges() {
 	for _, c := range it.Changes {
 		if c.Status == ChangePending {
@@ -240,9 +213,6 @@ func (it *Item) skipPendingChanges() {
 }
 
 // setChanges sets the status and reason of every change in the item.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (it *Item) setChanges(s ChangeStatus, why string) {
 	for _, c := range it.Changes {
 		c.Status, c.Reason = s, why
@@ -250,9 +220,6 @@ func (it *Item) setChanges(s ChangeStatus, why string) {
 }
 
 // countChanges returns the number of changes in the item with status s.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (it *Item) countChanges(s ChangeStatus) int {
 	n := 0
 	for _, c := range it.Changes {
@@ -267,9 +234,6 @@ func (it *Item) countChanges(s ChangeStatus) int {
 // each pending item: failed when a target could not be inspected, skipped when
 // a value to be changed could not be restored, unsupported when none of its
 // targets exist, pending when something must change, and compliant otherwise.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Plan) Evaluate(states States) {
 	for _, it := range p.Items {
 		if it.Status != StatusPending {
@@ -299,9 +263,6 @@ func (p *Plan) Evaluate(states States) {
 }
 
 // evaluateChange compares one change with its inspected state.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func evaluateChange(c *ChangeItem, states States) {
 	st, ok := states.Get(c.ID())
 	if !ok {
@@ -329,9 +290,6 @@ func evaluateChange(c *ChangeItem, states States) {
 }
 
 // firstReason returns the reason of the first change with status s.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func firstReason(changes []*ChangeItem, s ChangeStatus) string {
 	for _, c := range changes {
 		if c.Status == s {
@@ -343,9 +301,6 @@ func firstReason(changes []*ChangeItem, s ChangeStatus) string {
 
 // Pending returns the pending changes of pending items: before Evaluate the
 // targets to inspect, after Evaluate the changes to apply.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Plan) Pending() []*ChangeItem {
 	var out []*ChangeItem
 	for _, it := range p.Items {
@@ -365,9 +320,6 @@ func (p *Plan) Pending() []*ChangeItem {
 // guest reported success and the re-inspected value matches. An item is
 // applied when every one of its pending changes is applied, and failed
 // otherwise.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Plan) Verify(results ApplyResults, after States) {
 	for _, it := range p.Items {
 		if it.Status != StatusPending {
@@ -393,9 +345,6 @@ func (p *Plan) Verify(results ApplyResults, after States) {
 
 // verifyChange sets c to success when the guest applied it and the state after
 // matches, and to failed otherwise.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func verifyChange(c *ChangeItem, results ApplyResults, after States, success ChangeStatus) {
 	res, ok := results.Get(c.ID())
 	st, inspected := after.Get(c.ID())
@@ -420,9 +369,6 @@ func verifyChange(c *ChangeItem, results ApplyResults, after States, success Cha
 
 // Verified returns the applied and compliant changes, which are re-checked
 // after a restart.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Plan) Verified() []*ChangeItem {
 	var out []*ChangeItem
 	for _, it := range p.Items {
@@ -441,9 +387,6 @@ func (p *Plan) Verified() []*ChangeItem {
 // Reverify re-checks applied and compliant items against current and marks
 // those that no longer match as failed. when is appended to the reason, for
 // example "after restart".
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Plan) Reverify(current States, when string) {
 	for _, it := range p.Items {
 		if it.Status != StatusApplied && it.Status != StatusCompliant {
@@ -463,9 +406,6 @@ func (p *Plan) Reverify(current States, when string) {
 
 // reverifyChange marks c as failed when current no longer holds the value the
 // change wants.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func reverifyChange(c *ChangeItem, current States, when string) {
 	st, ok := current.Get(c.ID())
 	switch {
@@ -480,9 +420,6 @@ func reverifyChange(c *ChangeItem, current States, when string) {
 }
 
 // Count returns the number of items with status s.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Plan) Count(s Status) int {
 	n := 0
 	for _, it := range p.Items {
@@ -495,9 +432,6 @@ func (p *Plan) Count(s Status) int {
 
 // RebootRequired reports whether an applied optimization needs a restart to
 // take full effect.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Plan) RebootRequired() bool {
 	for _, it := range p.Items {
 		if it.Status == StatusApplied && it.Optimization.RebootRequired {
@@ -508,13 +442,6 @@ func (p *Plan) RebootRequired() bool {
 }
 
 // matchAny returns the first pattern that matches id.
-//
-// Returns:
-//   - string: The matching pattern.
-//   - bool: Whether any pattern matched.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func matchAny(patterns []string, id string) (string, bool) {
 	for _, p := range patterns {
 		if MatchPattern(p, id) {
@@ -526,9 +453,6 @@ func matchAny(patterns []string, id string) (string, bool) {
 
 // MatchPattern reports whether an optimization ID matches a pattern. The match
 // is case-insensitive and covers the whole ID, and '*' matches any sequence.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func MatchPattern(pattern, id string) bool {
 	pattern, id = strings.ToLower(pattern), strings.ToLower(id)
 	parts := strings.Split(pattern, "*")

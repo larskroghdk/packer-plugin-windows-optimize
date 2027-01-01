@@ -14,9 +14,6 @@ import (
 // Administrators, and that a directory the current user owns is accepted on
 // the second run. PSModulePath is cleared so that a PowerShell 7 parent shell
 // cannot load its modules into Windows PowerShell.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestPrivateDirectoryScript(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("requires Windows PowerShell")

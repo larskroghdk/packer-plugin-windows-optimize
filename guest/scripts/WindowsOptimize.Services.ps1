@@ -35,15 +35,8 @@ function Get-WOServiceStartType {
     .PARAMETER Name
         The service name (not the display name).
 
-    .EXAMPLE
-        Get-WOServiceStartType -Root $root -Name 'XblGameSave'
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with present, type and data.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -85,13 +78,6 @@ function Set-WOServiceStartType {
 
     .PARAMETER StartType
         automatic, automatic_delayed, manual or disabled.
-
-    .EXAMPLE
-        Set-WOServiceStartType -Name 'XblGameSave' -StartType 'disabled'
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(

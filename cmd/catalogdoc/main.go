@@ -54,9 +54,6 @@ var categoryTitles = map[catalog.Category]string{
 }
 
 // main generates the catalog document and writes or checks it.
-//
-// Author: Lars Krogh
-// Version: 1.1.0
 func main() {
 	check := flag.Bool("check", false, "fail when the file is out of date instead of writing it")
 	out := flag.String("o", "docs/catalog.md", "output file")
@@ -82,9 +79,6 @@ func main() {
 }
 
 // render returns the Markdown document for the catalog.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func render(all []catalog.Optimization) []byte {
 	var b bytes.Buffer
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
@@ -144,9 +138,6 @@ func render(all []catalog.Optimization) []byte {
 }
 
 // section writes the documentation of one optimization.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func section(b *bytes.Buffer, o catalog.Optimization) {
 	p := func(format string, args ...any) { fmt.Fprintf(b, format+"\n", args...) }
 	p("")
@@ -176,9 +167,6 @@ func section(b *bytes.Buffer, o catalog.Optimization) {
 }
 
 // applies describes an applicability rule.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func applies(a catalog.Applicability) string {
 	names := map[facts.Installation]string{
 		facts.InstallationClient:        "Windows client",
@@ -205,9 +193,6 @@ func applies(a catalog.Applicability) string {
 }
 
 // profileName returns the profile column text.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func profileName(p catalog.Profile) string {
 	if p == catalog.ProfileNone {
 		return "explicit include only"
@@ -216,9 +201,6 @@ func profileName(p catalog.Profile) string {
 }
 
 // yesNo returns "yes" or "no".
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func yesNo(v bool) string {
 	if v {
 		return "yes"
@@ -227,9 +209,6 @@ func yesNo(v bool) string {
 }
 
 // anchor returns the GitHub heading anchor for an optimization ID.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func anchor(id string) string {
 	return strings.ReplaceAll(id, ".", "")
 }

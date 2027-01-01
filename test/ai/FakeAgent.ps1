@@ -36,15 +36,8 @@ function Get-ArgumentValue {
     .PARAMETER Name
         The option, for example -o.
 
-    .EXAMPLE
-        Get-ArgumentValue -Name '-o'
-
     .OUTPUTS
         System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     param(
         [Parameter(Mandatory)]

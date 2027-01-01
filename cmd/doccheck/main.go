@@ -24,9 +24,6 @@ import (
 // main checks the directories given as arguments, or the current directory,
 // and prints every problem. It exits with status 1 when there are problems
 // and 2 when a file cannot be read or parsed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func main() {
 	roots := os.Args[1:]
 	if len(roots) == 0 {
@@ -48,13 +45,6 @@ func main() {
 
 // check walks roots and checks every Go file that is not a test or generated,
 // then reports each package that has no package comment in any of its files.
-//
-// Returns:
-//   - []string: The problems, sorted, as "position: message".
-//   - error: A directory cannot be walked or a file cannot be parsed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func check(roots []string) ([]string, error) {
 	fset := token.NewFileSet()
 	var problems []string

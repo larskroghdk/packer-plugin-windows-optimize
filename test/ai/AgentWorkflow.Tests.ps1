@@ -46,15 +46,8 @@ BeforeAll {
         .PARAMETER GitArguments
             The git arguments, passed unbound so that options such as -A reach git.
 
-        .EXAMPLE
-            Invoke-Git commit -m 'x'
-
         .OUTPUTS
             System.Management.Automation.PSCustomObject with ExitCode and Output.
-
-        .NOTES
-            Author  : Lars Krogh
-            Version : 1.0.0
         #>
         $gitArguments = @($args)
         $output = & git -C $script:repo @gitArguments 2>&1 | Out-String
@@ -74,16 +67,6 @@ BeforeAll {
 
         .PARAMETER CodexTimeoutSeconds
             The Codex timeout in the settings. The default leaves room for a slow, loaded machine; only the timeout test lowers it.
-
-        .EXAMPLE
-            Initialize-TestRepository
-
-        .EXAMPLE
-            Initialize-TestRepository -CodexTimeoutSeconds 5
-
-        .NOTES
-            Author  : Lars Krogh
-            Version : 1.1.0
         #>
         param(
             [string]$CodexCommand = 'codex',
@@ -136,13 +119,6 @@ BeforeAll {
 
         .PARAMETER Content
             The file content.
-
-        .EXAMPLE
-            Add-StagedChange -Name main.txt -Content 'changed'
-
-        .NOTES
-            Author  : Lars Krogh
-            Version : 1.0.0
         #>
         param(
             [Parameter(Mandatory)]
@@ -164,15 +140,8 @@ BeforeAll {
         .PARAMETER Agent
             The name the fake was called with.
 
-        .EXAMPLE
-            Get-AgentCall -Agent codex
-
         .OUTPUTS
             System.String
-
-        .NOTES
-            Author  : Lars Krogh
-            Version : 1.0.0
         #>
         param(
             [Parameter(Mandatory)]
@@ -195,15 +164,8 @@ BeforeAll {
         .PARAMETER ScriptArguments
             The script file name in scripts/ai, followed by its arguments, passed unbound.
 
-        .EXAMPLE
-            Invoke-Script Invoke-CodexReview.ps1 -Commit HEAD
-
         .OUTPUTS
             System.Management.Automation.PSCustomObject with ExitCode and Output.
-
-        .NOTES
-            Author  : Lars Krogh
-            Version : 1.0.0
         #>
         $name = $args[0]
         $scriptArguments = @($args | Select-Object -Skip 1)

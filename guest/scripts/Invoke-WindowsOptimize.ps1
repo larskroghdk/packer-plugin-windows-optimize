@@ -79,13 +79,6 @@ function Write-WOLog {
 
     .PARAMETER Message
         The line to write.
-
-    .EXAMPLE
-        Write-WOLog 'Set service:XblGameSave = disabled'
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -113,10 +106,6 @@ function Read-WOInput {
 
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -148,10 +137,6 @@ function Write-WOResult {
 
     .EXAMPLE
         Write-WOResult -Path $OutputPath -Result ([PSCustomObject]@{ path = $path })
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param (
@@ -179,15 +164,8 @@ function Get-WOTargetState {
     .PARAMETER Target
         The target as sent by the plugin.
 
-    .EXAMPLE
-        Get-WOTargetState -Root $root -Target $item.target
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with present, type and data.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -242,13 +220,6 @@ function Set-WOTargetState {
 
     .PARAMETER Want
         The wanted value, with present, type and data.
-
-    .EXAMPLE
-        Set-WOTargetState -Root $root -Target $item.target -Want $item.want
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -312,15 +283,8 @@ function Invoke-WOInspect {
     .PARAMETER Items
         The requests, each with an id and a target.
 
-    .EXAMPLE
-        Invoke-WOInspect -Items @(Read-WOInput -Path $InputPath)
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with id, present, type, data and error.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -367,15 +331,8 @@ function Invoke-WOApply {
         The requests, each with an id, a target and the wanted value, already cleared by the
         plugin's protection rules.
 
-    .EXAMPLE
-        Invoke-WOApply -Items @(Read-WOInput -Path $InputPath)
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with id, ok and error.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -435,15 +392,8 @@ function Get-WOJournalPath {
         The journal lives in ProgramData so it survives the removal of the working directory
         and restarts, and a later build or the rollback option can read it.
 
-    .EXAMPLE
-        Get-WOJournalPath
-
     .OUTPUTS
         System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -464,13 +414,6 @@ function Assert-WOJournalDirectory {
 
     .PARAMETER Path
         The directory.
-
-    .EXAMPLE
-        Assert-WOJournalDirectory -Path (Split-Path -Parent (Get-WOJournalPath))
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -506,13 +449,6 @@ function Initialize-WOJournalDirectory {
 
     .PARAMETER Path
         The directory.
-
-    .EXAMPLE
-        Initialize-WOJournalDirectory -Path (Split-Path -Parent (Get-WOJournalPath))
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.1.1
     #>
     [CmdletBinding()]
     param(

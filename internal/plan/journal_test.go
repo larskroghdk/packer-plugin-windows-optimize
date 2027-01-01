@@ -11,13 +11,6 @@ import (
 
 // appliedPlan builds and evaluates a plan for the include patterns against
 // guest values from original.
-//
-// Returns:
-//   - *Plan: The evaluated plan.
-//   - []*ChangeItem: Its pending changes.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func appliedPlan(include ...string) (*Plan, []*ChangeItem) {
 	p := Build(catalog.All(), Options{Profile: catalog.ProfileCustom, Include: include}, server2022, guestFacts(true))
 	p.Evaluate(statesFor(p.Pending(), original))
@@ -25,9 +18,6 @@ func appliedPlan(include ...string) (*Plan, []*ChangeItem) {
 }
 
 // TestParseJournal checks the empty journal and the schema version check.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestParseJournal(t *testing.T) {
 	j, err := ParseJournal([]byte("  "))
 	if err != nil || j.SchemaVersion != JournalSchemaVersion || j.Entries == nil {
@@ -44,9 +34,6 @@ func TestParseJournal(t *testing.T) {
 // TestRecordKeepsEarliestOriginal checks that a target recorded by an earlier
 // run keeps its original value, and that only changes with a restore value
 // are recorded.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestRecordKeepsEarliestOriginal(t *testing.T) {
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	_, pending := appliedPlan("services.server_consumer")
@@ -78,9 +65,6 @@ func TestRecordKeepsEarliestOriginal(t *testing.T) {
 
 // TestJournalRoundTrip checks that the journal survives JSON encoding with
 // every target field, which the guest needs to restore it.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestJournalRoundTrip(t *testing.T) {
 	_, pending := appliedPlan("power.no_idle_sleep", "power.high_performance_scheme", "ux.server_manager_at_logon")
 	j, _ := ParseJournal(nil)
@@ -109,9 +93,6 @@ func TestJournalRoundTrip(t *testing.T) {
 // TestRollback runs a rollback over a journal in which one target is already
 // back at its original value, one is gone, one restores and one fails, and
 // checks the outcome and the remaining journal.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestRollback(t *testing.T) {
 	_, pending := appliedPlan("telemetry.ceip_tasks")
 	if len(pending) != 4 {
@@ -160,9 +141,6 @@ func TestRollback(t *testing.T) {
 
 // TestRollbackRestoresAbsentRegistryValue checks that a registry value that
 // did not exist before is deleted on rollback.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestRollbackRestoresAbsentRegistryValue(t *testing.T) {
 	_, pending := appliedPlan("ux.server_manager_at_logon")
 	j, _ := ParseJournal(nil)
@@ -188,9 +166,6 @@ func TestRollbackRestoresAbsentRegistryValue(t *testing.T) {
 // settings recorded for the resolved scheme, but refuses an entry for a target
 // no catalog optimization changes and an entry whose ID does not match its
 // target.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestRollbackRejectsUnknownTargets(t *testing.T) {
 	_, pending := appliedPlan("power.no_idle_sleep")
 	if len(pending) == 0 || pending[0].Change.Target.Scheme == "" {

@@ -38,18 +38,9 @@ type Provisioner struct {
 }
 
 // ConfigSpec returns the HCL2 specification of Config.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Provisioner) ConfigSpec() hcldec.ObjectSpec { return p.config.FlatMapstructure().HCL2Spec() }
 
 // Prepare validates the embedded catalog and the configuration.
-//
-// Returns:
-//   - error: The catalog is inconsistent or the configuration is invalid.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Provisioner) Prepare(raws ...any) error {
 	all := catalog.All()
 	if err := catalog.Validate(all); err != nil {
@@ -65,12 +56,6 @@ func (p *Provisioner) Prepare(raws ...any) error {
 //
 // Parameters:
 //   - generatedData: Builder data. ConnType must be winrm when it is set.
-//
-// Returns:
-//   - error: The run failed, or the report could not be written.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (p *Provisioner) Provision(ctx context.Context, ui packer.Ui, comm packer.Communicator, generatedData map[string]any) error {
 	if connType, _ := generatedData["ConnType"].(string); connType != "" && connType != "winrm" {
 		return fmt.Errorf("windows-optimize requires the WinRM communicator, the build uses %q", connType)
@@ -110,12 +95,6 @@ func (p *Provisioner) Provision(ctx context.Context, ui packer.Ui, comm packer.C
 
 // writeReport writes the report as JSON to path, creating missing
 // directories.
-//
-// Returns:
-//   - error: The report cannot be encoded or written.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func writeReport(path string, result *report.Report) error {
 	data, err := result.JSON()
 	if err != nil {
@@ -157,9 +136,6 @@ type applyRequest struct {
 }
 
 // warn records a warning for the report and shows it in the Packer UI.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) warn(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
 	r.warnings = append(r.warnings, msg)
@@ -167,9 +143,6 @@ func (r *run) warn(format string, args ...any) {
 }
 
 // mode returns the report mode of the run.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) mode() string {
 	switch {
 	case r.cfg.Rollback && r.cfg.DryRun:
@@ -183,9 +156,6 @@ func (r *run) mode() string {
 }
 
 // report builds the report from the run's current state.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) report() *report.Report {
 	return report.Build(report.Input{
 		Plugin:       "packer-plugin-windows-optimize " + Version,
@@ -207,13 +177,6 @@ func (r *run) report() *report.Report {
 // optimize runs the optimization steps in order: upload, detect, plan,
 // inspect, record the rollback journal, apply, verify, check WinRM, and
 // optionally restart and re-verify. In dry-run mode it stops after inspection.
-//
-// Returns:
-//   - error: A step failed, the WinRM configuration is unknown, WinRM
-//     regressed, or optimizations failed while fail_on_error is true.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) optimize(ctx context.Context) error {
 	if err := r.prepareGuest(ctx); err != nil {
 		return err
@@ -272,13 +235,6 @@ func (r *run) optimize(ctx context.Context) error {
 // The journal is reduced last, after the WinRM check and the restart, so a
 // rollback that fails on the way can be run again. In dry-run mode it stops
 // after inspection.
-//
-// Returns:
-//   - error: A step failed, the WinRM configuration is unknown, WinRM regressed, or entries failed to restore
-//     while fail_on_error is true.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) rollback(ctx context.Context) error {
 	if err := r.prepareGuest(ctx); err != nil {
 		return err
@@ -328,6 +284,7 @@ func (r *run) rollback(ctx context.Context) error {
 			}
 		}
 	}
+	// Last on purpose: a rollback that failed above still has every original and can be run again.
 	if err := r.writeJournal(ctx, r.rollbackPlan.Remaining(journal)); err != nil {
 		return err
 	}
@@ -339,9 +296,6 @@ func (r *run) rollback(ctx context.Context) error {
 
 // warnUnknownWinRM warns in a dry run that the real run would stop with
 // errUnknownWinRM.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) warnUnknownWinRM() {
 	if r.facts.WinRM == nil {
 		r.warn("the WinRM configuration could not be read; a run without dry_run would stop here")
@@ -350,12 +304,6 @@ func (r *run) warnUnknownWinRM() {
 
 // failure returns an error built from format, or records it as a warning and
 // returns nil when fail_on_error is false.
-//
-// Returns:
-//   - error: The failure, or nil when failures do not fail the build.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) failure(format string, args ...any) error {
 	msg := fmt.Sprintf(format, args...)
 	if r.cfg.failOnError() {
@@ -367,13 +315,6 @@ func (r *run) failure(format string, args ...any) error {
 
 // prepareGuest uploads the scripts, detects the guest and classifies the
 // release.
-//
-// Returns:
-//   - error: The upload or detection failed, the session is not elevated,
-//     PowerShell is not 64-bit, or the OS is not supported.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) prepareGuest(ctx context.Context) error {
 	r.ui.Say("Uploading the windows-optimize guest scripts...")
 	if err := r.remote.install(ctx); err != nil {
@@ -411,13 +352,6 @@ func (r *run) prepareGuest(ctx context.Context) error {
 }
 
 // inspect runs the Inspect action for the targets of changes.
-//
-// Returns:
-//   - plan.States: The state of each target.
-//   - error: The action failed or its result cannot be decoded.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) inspect(ctx context.Context, changes []*plan.ChangeItem) (plan.States, error) {
 	req := make([]targetRequest, len(changes))
 	for i, c := range changes {
@@ -434,15 +368,6 @@ func (r *run) inspect(ctx context.Context, changes []*plan.ChangeItem) (plan.Sta
 }
 
 // applyAndInspect applies changes and re-inspects their targets.
-//
-// Returns:
-//   - plan.ApplyResults: The guest's result for each change.
-//   - plan.States: The state of each target afterwards.
-//   - error: The Apply or Inspect action failed. Per-change failures are in
-//     the results instead.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) applyAndInspect(ctx context.Context, changes []*plan.ChangeItem) (plan.ApplyResults, plan.States, error) {
 	req := make([]applyRequest, len(changes))
 	for i, c := range changes {
@@ -466,12 +391,6 @@ func (r *run) applyAndInspect(ctx context.Context, changes []*plan.ChangeItem) (
 // recordJournal adds the original values of pending to the rollback journal on
 // the guest before anything is changed, so a failure halfway through can
 // still be rolled back.
-//
-// Returns:
-//   - error: The journal cannot be read or written. Nothing is applied then.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) recordJournal(ctx context.Context, pending []*plan.ChangeItem) error {
 	journal, err := r.readJournal(ctx)
 	if err != nil {
@@ -485,13 +404,6 @@ func (r *run) recordJournal(ctx context.Context, pending []*plan.ChangeItem) err
 }
 
 // readJournal runs the ReadJournal action and decodes the journal.
-//
-// Returns:
-//   - *plan.Journal: The journal, empty when the guest has none.
-//   - error: The action failed or the journal cannot be decoded.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) readJournal(ctx context.Context) (*plan.Journal, error) {
 	data, err := r.remote.action(ctx, "ReadJournal", nil)
 	if err != nil {
@@ -510,12 +422,6 @@ func (r *run) readJournal(ctx context.Context) (*plan.Journal, error) {
 
 // writeJournal uploads journal and makes it the guest's rollback journal. An
 // empty journal removes the file.
-//
-// Returns:
-//   - error: The upload or the WriteJournal action failed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) writeJournal(ctx context.Context, journal *plan.Journal) error {
 	req := struct {
 		Source string `json:"source"`
@@ -537,12 +443,6 @@ func (r *run) writeJournal(ctx context.Context, journal *plan.Journal) error {
 // checkConnectivity runs a new WinRM command and compares the WinRM
 // configuration with the one found by Detect, recording the outcome as a
 // report check. when describes the moment, for example "after restart".
-//
-// Returns:
-//   - error: The probe failed or WinRM regressed.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) checkConnectivity(ctx context.Context, when string) error {
 	name := "new WinRM command " + when
 	probe, err := r.probe(ctx)
@@ -560,13 +460,6 @@ func (r *run) checkConnectivity(ctx context.Context, when string) error {
 }
 
 // probe runs the Probe action.
-//
-// Returns:
-//   - *facts.Probe: The probe result.
-//   - error: The action failed or its result cannot be decoded.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) probe(ctx context.Context) (*facts.Probe, error) {
 	data, err := r.remote.action(ctx, "Probe", nil)
 	if err != nil {
@@ -576,9 +469,6 @@ func (r *run) probe(ctx context.Context) (*facts.Probe, error) {
 }
 
 // addCheck records a connectivity check for the report.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r *run) addCheck(name string, passed bool, details string) {
 	r.checks = append(r.checks, report.Check{Name: name, At: time.Now().UTC(), Passed: passed, Details: details})
 }

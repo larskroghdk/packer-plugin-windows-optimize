@@ -27,15 +27,8 @@ function Get-WOOperatingSystem {
         from the registry are returned as null or 0, so the plugin can reject an unknown
         release instead of guessing.
 
-    .EXAMPLE
-        (Get-WOOperatingSystem).build
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.1
     #>
     [CmdletBinding()]
     param()
@@ -75,15 +68,8 @@ function Get-WOSessionIdentity {
         plugin refuses to run without elevation and checks after every change that the
         session is still elevated.
 
-    .EXAMPLE
-        (Get-WOSessionIdentity).is_elevated
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param()
@@ -113,15 +99,8 @@ function ConvertTo-WOBoolean {
     .PARAMETER Value
         The string value read from the WSMan: drive.
 
-    .EXAMPLE
-        ConvertTo-WOBoolean -Value (Get-Item WSMan:\localhost\Service\AllowUnencrypted).Value
-
     .OUTPUTS
         System.Boolean
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -146,15 +125,8 @@ function Get-WOServiceDependency {
     .PARAMETER Name
         The service whose dependencies are listed.
 
-    .EXAMPLE
-        Get-WOServiceDependency -Name WinRM
-
     .OUTPUTS
         System.String[]
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
@@ -186,15 +158,8 @@ function Get-WOWinRMConfiguration {
         unencrypted traffic is allowed and which authentication methods are enabled. The
         plugin compares this before and after changes to confirm that WinRM did not regress.
 
-    .EXAMPLE
-        (Get-WOWinRMConfiguration).auth.basic
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param()
@@ -240,15 +205,8 @@ function Get-WOPowerConfiguration {
         The plugin uses the result to decide which scheme power settings are written to and
         whether the High performance scheme can be activated.
 
-    .EXAMPLE
-        (Get-WOPowerConfiguration).active_scheme
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param()
@@ -274,10 +232,6 @@ function Get-WOSystemFact {
 
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param()

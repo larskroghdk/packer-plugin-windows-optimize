@@ -40,12 +40,6 @@ type Config struct {
 // validates every option against the catalog. Include and exclude patterns
 // that select no optimization are errors, so a typo cannot silently change
 // what is applied.
-//
-// Returns:
-//   - error: All validation errors, combined.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (c *Config) prepare(all []catalog.Optimization, raws ...any) error {
 	err := config.Decode(c, &config.DecodeOpts{
 		PluginType:         "windows-optimize",
@@ -111,9 +105,6 @@ func (c *Config) prepare(all []catalog.Optimization, raws ...any) error {
 }
 
 // options converts the configuration to plan selection options.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (c *Config) options() plan.Options {
 	opts := plan.Options{Profile: catalog.Profile(c.Profile), Include: c.Include, Exclude: c.Exclude}
 	for _, name := range c.Categories {
@@ -124,24 +115,15 @@ func (c *Config) options() plan.Options {
 
 // failOnError reports whether failed optimizations fail the build. It is true
 // unless fail_on_error is explicitly false.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (c *Config) failOnError() bool { return !c.FailOnError.False() }
 
 // matchesAny reports whether pattern matches the ID of any optimization.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func matchesAny(all []catalog.Optimization, pattern string) bool {
 	return slices.ContainsFunc(all, func(o catalog.Optimization) bool { return plan.MatchPattern(pattern, o.ID) })
 }
 
 // categoryList returns the valid categories as a quoted, comma-separated list
 // for error messages.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func categoryList() string {
 	out := make([]string, len(catalog.Categories))
 	for i, c := range catalog.Categories {
@@ -152,9 +134,6 @@ func categoryList() string {
 
 // sanitizeFileName replaces every character other than ASCII letters, digits,
 // '-', '_' and '.' with '_'.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func sanitizeFileName(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {

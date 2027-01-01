@@ -28,13 +28,6 @@ function Initialize-WOPowerApi {
         Compiles a small P/Invoke class for PowerEnumerate, PowerGetActiveScheme,
         PowerSetActiveScheme and the AC and DC value index functions. Compiling takes a
         moment, so the other power functions call this only when they need the API.
-
-    .EXAMPLE
-        Initialize-WOPowerApi
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param()
@@ -70,15 +63,8 @@ function Get-WOPowerSchemeList {
         Enumerates schemes with PowerEnumerate and ACCESS_SCHEME. GUIDs are returned in lower
         case, the form the plugin compares.
 
-    .EXAMPLE
-        Get-WOPowerSchemeList
-
     .OUTPUTS
         System.String[]
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
@@ -111,15 +97,8 @@ function Get-WOActivePowerScheme {
         Calls PowerGetActiveScheme and frees the buffer it allocates. The GUID is returned in
         lower case.
 
-    .EXAMPLE
-        Get-WOActivePowerScheme
-
     .OUTPUTS
         System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -149,13 +128,6 @@ function Set-WOActivePowerScheme {
 
     .PARAMETER Scheme
         The scheme GUID.
-
-    .EXAMPLE
-        Set-WOActivePowerScheme -Scheme '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -190,15 +162,8 @@ function Get-WOPowerSettingIndex {
     .PARAMETER PowerSource
         ac or dc.
 
-    .EXAMPLE
-        Get-WOPowerSettingIndex -Scheme $active -Subgroup '238c9fa8-0aad-41ed-83f4-97be242c8f20' -Setting '29f6c1db-86da-48c5-9fdb-f2b67b1f44da' -PowerSource ac
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with present, type and data.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -252,13 +217,6 @@ function Set-WOPowerSettingIndex {
 
     .PARAMETER Index
         The value index, for timeouts the number of seconds, 0 meaning never.
-
-    .EXAMPLE
-        Set-WOPowerSettingIndex -Scheme $active -Subgroup '238c9fa8-0aad-41ed-83f4-97be242c8f20' -Setting '29f6c1db-86da-48c5-9fdb-f2b67b1f44da' -PowerSource ac -Index 0
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -299,15 +257,8 @@ function Get-WOHibernation {
     .PARAMETER Root
         The open root key, normally from Get-WORegistryRoot.
 
-    .EXAMPLE
-        Get-WOHibernation -Root $root
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with present, type and data.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -336,13 +287,6 @@ function Set-WOHibernation {
 
     .PARAMETER State
         enabled or disabled.
-
-    .EXAMPLE
-        Set-WOHibernation -State disabled
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(

@@ -21,17 +21,11 @@ type State struct {
 }
 
 // Value converts the state to a catalog value.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (s State) Value() catalog.Value {
 	return catalog.Value{Present: s.Present, Type: deref(s.Type), Data: deref(s.Data)}
 }
 
 // String describes the state for reports.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (s State) String() string {
 	if s.Error != nil {
 		return "(error)"
@@ -43,26 +37,12 @@ func (s State) String() string {
 type States map[string]State
 
 // Get returns the state for a target ID, matched case-insensitively.
-//
-// Returns:
-//   - State: The state.
-//   - bool: Whether the guest returned a state for the ID.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (s States) Get(id string) (State, bool) {
 	st, ok := s[strings.ToLower(id)]
 	return st, ok
 }
 
 // ParseStates decodes the Inspect result.
-//
-// Returns:
-//   - States: The states by target ID.
-//   - error: The data is not valid JSON.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func ParseStates(data []byte) (States, error) {
 	var res struct {
 		Items []State `json:"items"`
@@ -88,26 +68,12 @@ type ApplyResult struct {
 type ApplyResults map[string]ApplyResult
 
 // Get returns the result for a target ID, matched case-insensitively.
-//
-// Returns:
-//   - ApplyResult: The result.
-//   - bool: Whether the guest returned a result for the ID.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func (r ApplyResults) Get(id string) (ApplyResult, bool) {
 	res, ok := r[strings.ToLower(id)]
 	return res, ok
 }
 
 // ParseApplyResults decodes the Apply result.
-//
-// Returns:
-//   - ApplyResults: The results by target ID.
-//   - error: The data is not valid JSON.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func ParseApplyResults(data []byte) (ApplyResults, error) {
 	var res struct {
 		Items []ApplyResult `json:"items"`
@@ -136,9 +102,6 @@ const (
 // exactly. A missing service, task, power setting or unknown hibernation state
 // is NotApplicable. A missing registry value is a Mismatch, because the change
 // creates it, unless the wanted value is absent too.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func Compare(c catalog.Change, st State) Comparison {
 	want, got := c.Want, st.Value()
 	switch c.Target.Kind {
@@ -174,9 +137,6 @@ func Compare(c catalog.Change, st State) Comparison {
 
 // compareNumbers compares two unsigned 32-bit decimals. Anything that does not
 // parse is a Mismatch.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func compareNumbers(want, got string) Comparison {
 	w, err1 := strconv.ParseUint(want, 10, 32)
 	g, err2 := strconv.ParseUint(got, 10, 32)
@@ -184,9 +144,6 @@ func compareNumbers(want, got string) Comparison {
 }
 
 // matchIf returns Match when ok and Mismatch otherwise.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func matchIf(ok bool) Comparison {
 	if ok {
 		return Match
@@ -196,14 +153,6 @@ func matchIf(ok bool) Comparison {
 
 // restoreValue returns the value that puts a target of kind back into the
 // state before. The plugin only changes what it can put back.
-//
-// Returns:
-//   - catalog.Value: The value to restore.
-//   - error: The state cannot be written back, for example a registry value
-//     of a type the plugin does not write or a boot-start service.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func restoreValue(kind catalog.Kind, before State) (catalog.Value, error) {
 	v := before.Value()
 	switch kind {
@@ -243,9 +192,6 @@ func restoreValue(kind catalog.Kind, before State) (catalog.Value, error) {
 }
 
 // deref returns the string s points to, or "" for nil.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func deref(s *string) string {
 	if s == nil {
 		return ""

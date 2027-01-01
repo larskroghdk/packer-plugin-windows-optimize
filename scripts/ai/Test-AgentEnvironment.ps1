@@ -57,15 +57,8 @@ function ConvertTo-EnvironmentResult {
     .PARAMETER Detail
         Version, authentication state or the fix.
 
-    .EXAMPLE
-        ConvertTo-EnvironmentResult -Component 'git' -Role 'version control' -Ready $true -Required $true -Detail '2.43'
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -94,15 +87,8 @@ function Get-FirstLine {
     .PARAMETER Result
         The result of Invoke-AIProcess.
 
-    .EXAMPLE
-        Get-FirstLine -Result $run
-
     .OUTPUTS
         System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(

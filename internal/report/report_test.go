@@ -10,9 +10,6 @@ import (
 
 // TestSummaryLinesLeaveOutUnknownParts checks the first summary lines of runs
 // that know only part of the system or have no profile.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func TestSummaryLinesLeaveOutUnknownParts(t *testing.T) {
 	detected := &facts.Facts{OS: facts.OS{ProductName: "Windows Server 2022 Datacenter", EditionID: "ServerDatacenter", Major: 10, Build: 20348, UBR: 2700}}
 	release := &facts.Release{Name: "Windows Server 2022", Installation: facts.InstallationServerDesktop}

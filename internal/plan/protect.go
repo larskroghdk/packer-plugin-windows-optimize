@@ -92,12 +92,6 @@ var protectedTaskPrefixes = []string{
 // Defender, Windows Update and event logging regardless of the guest. The
 // dynamic rule protects every service the guest's WinRM service depends on,
 // and fails closed when those dependencies are unknown.
-//
-// Returns:
-//   - string: Why the change must not be applied, or "" when it is safe.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func Protect(c catalog.Change, f *facts.Facts) string {
 	if reason := ProtectStatic(c); reason != "" {
 		return reason
@@ -118,12 +112,6 @@ func Protect(c catalog.Change, f *facts.Facts) string {
 
 // ProtectStatic applies the rules that do not depend on the guest. The
 // catalog tests require that no catalog change matches one of them.
-//
-// Returns:
-//   - string: Why the change must not be applied, or "" when no rule matches.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func ProtectStatic(c catalog.Change) string {
 	t := c.Target
 	switch t.Kind {

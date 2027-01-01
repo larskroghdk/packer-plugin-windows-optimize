@@ -39,15 +39,8 @@ Describe 'Invoke-WindowsOptimize.ps1' {
             .PARAMETER InputJson
                 The request as JSON text. When omitted, no -InputPath is passed.
 
-            .EXAMPLE
-                Invoke-Entry -Action 'Detect'
-
             .OUTPUTS
                 System.Management.Automation.PSCustomObject with ExitCode, StdErr and Bytes.
-
-            .NOTES
-                Author  : Lars Krogh
-                Version : 1.0.0
             #>
             param (
                 [string]$Action,
@@ -81,15 +74,8 @@ Describe 'Invoke-WindowsOptimize.ps1' {
             .PARAMETER Bytes
                 The raw output file contents.
 
-            .EXAMPLE
-                ConvertFrom-EntryOutput -Bytes $result.Bytes
-
             .OUTPUTS
                 System.Management.Automation.PSCustomObject
-
-            .NOTES
-                Author  : Lars Krogh
-                Version : 1.0.0
             #>
             param (
                 [byte[]]$Bytes

@@ -52,14 +52,6 @@ var clientReleases = map[int]string{
 // missing from the tables are accepted as unknown releases of the same family, so new
 // feature updates keep working with the optimizations whose build range covers
 // them.
-//
-// Returns:
-//   - Release: The classified release.
-//   - error: The OS is not Windows 10 or later, is a domain controller, is
-//     older than the minimum build, or its installation type is unknown.
-//
-// Author: Lars Krogh
-// Version: 1.0.0
 func Classify(o OS) (Release, error) {
 	if o.Major != 10 {
 		return Release{}, fmt.Errorf("unsupported Windows version %d.%d: Windows 10, Windows 11 and Windows Server 2016 or later are required", o.Major, o.Minor)

@@ -32,13 +32,6 @@ function Write-AIMessage {
 
     .PARAMETER Message
         The message text.
-
-    .EXAMPLE
-        Write-AIMessage -Message 'Requesting Codex review'
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -88,15 +81,8 @@ function Invoke-AIProcess {
         Removes the repository-local Git variables (the list of git rev-parse --local-env-vars, such as GIT_INDEX_FILE and GIT_DIR) that a hook inherits from Git.
         Without it, git commands in a check or an agent would use the temporary index of a path-limited commit instead of their own repository.
 
-    .EXAMPLE
-        Invoke-AIProcess -FilePath git -ArgumentList 'status' -TimeoutSeconds 30
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with ExitCode (null after a timeout), TimedOut, StandardOutput and StandardError.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.4.0
     #>
     [CmdletBinding()]
     param(
@@ -144,6 +130,7 @@ function Invoke-AIProcess {
         $stdin = $process.StandardInput.BaseStream
         if ($PSBoundParameters.ContainsKey('InputText')) {
             $bytes = $utf8.GetBytes($InputText)
+            # A plain Write blocks forever when the process never reads its input, so each step is waited for with a deadline.
             foreach ($step in 'write', 'flush') {
                 $task = if ($step -eq 'write') { $stdin.WriteAsync($bytes, 0, $bytes.Length) } else { $stdin.FlushAsync() }
                 while ([Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]@($task), 200) -lt 0) {
@@ -220,15 +207,8 @@ function Invoke-AIGit {
     .PARAMETER AllowFailure
         Returns $null instead of throwing when git fails.
 
-    .EXAMPLE
-        Invoke-AIGit -ArgumentList 'write-tree'
-
     .OUTPUTS
         System.String. Standard output without the trailing line break.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -256,15 +236,8 @@ function Get-AIRepositoryRoot {
     .DESCRIPTION
         Uses git rev-parse --show-toplevel from the current location.
 
-    .EXAMPLE
-        Get-AIRepositoryRoot
-
     .OUTPUTS
         System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param()
@@ -283,15 +256,8 @@ function Get-AIConfiguration {
     .PARAMETER RepositoryRoot
         The repository root.
 
-    .EXAMPLE
-        Get-AIConfiguration -RepositoryRoot (Get-AIRepositoryRoot)
-
     .OUTPUTS
         System.Collections.Hashtable
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -315,15 +281,8 @@ function Get-AIStateDirectory {
     .PARAMETER Name
         An optional subdirectory, which is created when missing.
 
-    .EXAMPLE
-        Get-AIStateDirectory -RepositoryRoot $root -Name 'reviews'
-
     .OUTPUTS
         System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -347,13 +306,6 @@ function Assert-AINotNested {
 
     .DESCRIPTION
         Agent CLIs run with AI_AGENT_ACTIVE=1. A workflow script started by one of them, directly or through a Git hook, would start another agent, so it stops instead.
-
-    .EXAMPLE
-        Assert-AINotNested
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param()
@@ -373,15 +325,8 @@ function Resolve-AICommand {
     .PARAMETER Name
         The command name.
 
-    .EXAMPLE
-        Resolve-AICommand -Name 'codex'
-
     .OUTPUTS
         System.String
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -413,15 +358,8 @@ function Get-AIChangeset {
         A commit to describe.
         The staged changes are described when omitted.
 
-    .EXAMPLE
-        Get-AIChangeset -RepositoryRoot $root -Commit HEAD
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with Id, BaseTree, Tree, Commit and Files.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.1.0
     #>
     [CmdletBinding()]
     param(
@@ -467,15 +405,8 @@ function Test-AIPathMatch {
     .PARAMETER Pattern
         The patterns.
 
-    .EXAMPLE
-        Test-AIPathMatch -Path 'docs/setup.md' -Pattern 'docs/*'
-
     .OUTPUTS
         System.Boolean
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -508,15 +439,8 @@ function Export-AITree {
     .PARAMETER Tree
         The tree to export.
 
-    .EXAMPLE
-        $snapshot = Export-AITree -RepositoryRoot $root -Tree $changeset.Tree
-
     .OUTPUTS
         System.String. The new directory.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -558,15 +482,8 @@ function Get-AIReviewRecord {
     .PARAMETER Changeset
         The changeset from Get-AIChangeset.
 
-    .EXAMPLE
-        Get-AIReviewRecord -RepositoryRoot $root -Changeset $changeset
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -605,15 +522,8 @@ function Test-AIApproval {
     .PARAMETER BlockingSeverities
         Further severities that block approval, in addition to critical and high.
 
-    .EXAMPLE
-        Test-AIApproval -Record $record -Changeset $changeset -BlockingSeverities 'critical', 'high'
-
     .OUTPUTS
         System.Boolean
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.1.0
     #>
     [CmdletBinding()]
     param(
@@ -653,15 +563,8 @@ function Test-AIApprovedPath {
     .PARAMETER BlockingSeverities
         Severities that block approval.
 
-    .EXAMPLE
-        Test-AIApprovedPath -RepositoryRoot $root -Changeset $changeset -BlockingSeverities 'critical', 'high'
-
     .OUTPUTS
         System.Boolean
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.1.0
     #>
     [CmdletBinding()]
     param(
@@ -746,10 +649,6 @@ function Add-AIUsage {
 
     .EXAMPLE
         Add-AIUsage -RepositoryRoot $root -Agent 'codex' -Operation 'review' -Usage @{ tokens = 1200 }
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -787,15 +686,8 @@ function Invoke-AICheck {
     .PARAMETER Directory
         The directory to run the checks in, normally an exported snapshot.
 
-    .EXAMPLE
-        Invoke-AICheck -Settings $settings -Changeset $changeset -Directory $snapshot
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with Name, Passed and Output, one per check that ran.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
@@ -848,15 +740,8 @@ function ConvertTo-AIReview {
     .PARAMETER SchemaPath
         The review schema that Codex was given, scripts/ai/review-schema.json.
 
-    .EXAMPLE
-        ConvertTo-AIReview -Json (Get-Content review.json -Raw) -SchemaPath scripts/ai/review-schema.json
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.1.0
     #>
     [CmdletBinding()]
     param(
@@ -904,15 +789,8 @@ function Invoke-AIReviewGate {
     .PARAMETER Changeset
         The changeset from Get-AIChangeset.
 
-    .EXAMPLE
-        Invoke-AIReviewGate -RepositoryRoot $root -Settings $settings -Changeset $changeset
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject. The review record.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.2.0
     #>
     [CmdletBinding()]
     param(
@@ -1018,13 +896,6 @@ function Write-AIReview {
 
     .PARAMETER Record
         The review record.
-
-    .EXAMPLE
-        Write-AIReview -Record $record
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(

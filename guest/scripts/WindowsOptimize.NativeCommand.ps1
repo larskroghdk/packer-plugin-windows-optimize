@@ -34,15 +34,8 @@ function Invoke-WONativeCommand {
     .PARAMETER ArgumentList
         Arguments passed to the program, one per element.
 
-    .EXAMPLE
-        Invoke-WONativeCommand -FilePath "$env:SystemRoot\System32\powercfg.exe" -ArgumentList @('/hibernate', 'off')
-
     .OUTPUTS
         System.Management.Automation.PSCustomObject with ExitCode and Output.
-
-    .NOTES
-        Author  : Lars Krogh
-        Version : 1.0.0
     #>
     [CmdletBinding()]
     param(
