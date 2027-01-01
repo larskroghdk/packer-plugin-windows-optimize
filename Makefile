@@ -59,6 +59,7 @@ test-integration:
 
 fmt:
 	gofmt -w .
+	$(PWSH) -NoProfile -Command '$$ErrorActionPreference = "Stop"; Get-ChildItem guest/scripts, test/pester -Filter *.ps1 -Recurse | ForEach-Object { $$old = [IO.File]::ReadAllText($$_.FullName); $$new = Invoke-Formatter -ScriptDefinition $$old -Settings ./PSScriptAnalyzerSettings.psd1; if ($$new -cne $$old) { [IO.File]::WriteAllText($$_.FullName, $$new) } }'
 	$(PACKER) fmt -recursive examples
 	$(PACKER) fmt -recursive test/integration
 
