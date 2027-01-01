@@ -12,11 +12,11 @@
 
 - [ ] `make check` passes
 - [ ] A bug fix has a test that fails without it
-- [ ] Changes to `provisioner/` or the guest scripts ran against a disposable VM, or the summary says why not
+- [ ] Changes to `provisioner/` or the guest scripts ran against a disposable VM, with the report attached
 - [ ] The change keeps every rule in [INVARIANTS.md](https://github.com/larskroghdk/packer-plugin-windows-optimize/blob/main/INVARIANTS.md)
 - [ ] Documentation matches the new behavior
 
 For a new or changed optimization:
 
 - [ ] It cites a Microsoft source and meets the [acceptance criteria](https://github.com/larskroghdk/packer-plugin-windows-optimize/blob/main/docs/research.md#method)
-- [ ] The effect on each declared Windows release is documented or measured, and side effects are described
+- [ ] The effect on each declared Windows release and installation type is documented or measured, and side effects are described

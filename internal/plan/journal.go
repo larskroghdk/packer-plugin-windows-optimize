@@ -161,11 +161,12 @@ func (r *Rollback) Verify(results ApplyResults, after States) {
 	}
 }
 
-// Restored returns the rollback changes that were restored.
+// Restored returns the rollback changes whose target holds its original value:
+// restored in this run, or found compliant.
 func (r *Rollback) Restored() []*ChangeItem {
 	var out []*ChangeItem
 	for _, c := range r.Changes {
-		if c.Status == ChangeRestored {
+		if c.Status == ChangeRestored || c.Status == ChangeCompliant {
 			out = append(out, c)
 		}
 	}
@@ -211,11 +212,12 @@ func (r *Rollback) Count(s ChangeStatus) int {
 	return n
 }
 
-// RebootRequired reports whether a restored change needs a restart to take
-// full effect.
+// RebootRequired reports whether a change that Restored returns needs a restart
+// to take full effect. A compliant one counts too: it may have been restored by
+// an earlier rollback that failed before its restart.
 func (r *Rollback) RebootRequired() bool {
-	for _, c := range r.Changes {
-		if c.Status == ChangeRestored && c.RebootRequired {
+	for _, c := range r.Restored() {
+		if c.RebootRequired {
 			return true
 		}
 	}

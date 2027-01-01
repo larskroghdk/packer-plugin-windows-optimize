@@ -491,3 +491,53 @@ func TestReportDescribesRun(t *testing.T) {
 		t.Errorf("the summary must say how to restart:\n%s", lines)
 	}
 }
+
+// TestProvisionRollbackRetryRestarts checks that a rollback whose restart
+// failed still restarts when it is run again, although the values already read
+// as restored.
+func TestProvisionRollbackRetryRestarts(t *testing.T) {
+	g := newFakeGuest(t)
+	if _, err := provision(t, g, map[string]any{"profile": "custom", "include": []string{"storage.short_names_off"}}); err != nil {
+		t.Fatal(err)
+	}
+	g.intercept = func(_ context.Context, command string) error {
+		if strings.HasPrefix(command, "shutdown.exe") {
+			return errors.New("access denied")
+		}
+		return nil
+	}
+	cfg := map[string]any{"rollback": true, "reboot_if_required": true}
+	if _, err := provision(t, g, cfg); err == nil || len(g.journal) == 0 {
+		t.Fatalf("error %v, journal %s", err, g.journal)
+	}
+	g.intercept = nil
+	if _, err := provision(t, g, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if g.bootTime != 1 || len(g.journal) != 0 {
+		t.Errorf("guest restarted %d times, journal %s", g.bootTime, g.journal)
+	}
+}
+
+// TestProvisionUnknownWinRMWithNothingToRestore checks that a rollback leaves
+// the journal alone when the WinRM configuration is unknown, also when every
+// value already is the original one.
+func TestProvisionUnknownWinRMWithNothingToRestore(t *testing.T) {
+	g := newFakeGuest(t)
+	if _, err := provision(t, g, map[string]any{"profile": "custom", "include": []string{"storage.short_names_off"}}); err != nil {
+		t.Fatal(err)
+	}
+	journal := string(g.journal)
+	clear(g.values)
+	g.facts.WinRM = nil
+	if _, err := provision(t, g, map[string]any{"rollback": true}); err == nil || !strings.Contains(err.Error(), "no changes were made") {
+		t.Errorf("error %v", err)
+	}
+	if string(g.journal) != journal {
+		t.Errorf("the journal changed to %s", g.journal)
+	}
+	r, err := provision(t, g, map[string]any{"rollback": true, "dry_run": true})
+	if err != nil || !strings.Contains(strings.Join(r.Warnings, "\n"), "would stop") {
+		t.Errorf("dry run: error %v, warnings %v", err, r.Warnings)
+	}
+}

@@ -3,10 +3,14 @@ package provisioner
 import (
 	"context"
 	"errors"
+	"io"
+	"os"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/hashicorp/packer-plugin-sdk/packer"
 )
 
 // restartConfig selects one optimization that needs a restart.
@@ -66,10 +70,10 @@ func TestRestartWaitsForNewBoot(t *testing.T) {
 func TestRestartTimeout(t *testing.T) {
 	tests := map[string]struct {
 		probe func(context.Context) error
-		want  string
+		want  []string
 	}{
-		"never restarts": {func(context.Context) error { return nil }, "has not restarted yet"},
-		"probe hangs":    {func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }, "deadline exceeded"},
+		"never restarts": {func(context.Context) error { return nil }, []string{"has not restarted yet"}},
+		"probe hangs":    {func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }, []string{"deadline exceeded"}},
 		"probe hangs after the shutdown": {func() func(context.Context) error {
 			probes := 0
 			return func(ctx context.Context) error {
@@ -79,7 +83,7 @@ func TestRestartTimeout(t *testing.T) {
 				<-ctx.Done()
 				return ctx.Err()
 			}
-		}(), "deadline exceeded"},
+		}(), []string{"has not restarted yet", "deadline exceeded"}},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -89,8 +93,10 @@ func TestRestartTimeout(t *testing.T) {
 				g.intercept = afterRestart(tc.probe)
 				start := time.Now()
 				r, err := provision(t, g, restartConfig("1m"))
-				if err == nil || !strings.Contains(err.Error(), tc.want) {
-					t.Fatalf("error %v, want %q", err, tc.want)
+				for _, want := range tc.want {
+					if err == nil || !strings.Contains(err.Error(), want) {
+						t.Fatalf("error %v, want %q", err, want)
+					}
 				}
 				if elapsed := time.Since(start); elapsed != time.Minute {
 					t.Errorf("waited %s, want 1m0s", elapsed)
@@ -114,4 +120,53 @@ func TestRestartCancelled(t *testing.T) {
 			t.Fatalf("error %v", err)
 		}
 	})
+}
+
+// hungTransfers is a guest whose file transfers block until release is closed
+// and, like Packer's communicator, can't be cancelled.
+type hungTransfers struct {
+	*fakeGuest
+	release chan struct{}
+}
+
+func (h hungTransfers) Upload(string, io.Reader, *os.FileInfo) error {
+	<-h.release
+	return nil
+}
+
+func (h hungTransfers) Download(string, io.Writer) error {
+	<-h.release
+	return nil
+}
+
+// TestHungGuestCallsEndWithContext checks that a deadline ends guest calls that
+// don't observe it.
+func TestHungGuestCallsEndWithContext(t *testing.T) {
+	calls := map[string]func(context.Context, *remote) error{
+		"command":  func(ctx context.Context, r *remote) error { return r.exec(ctx, "hang") },
+		"upload":   func(ctx context.Context, r *remote) error { _, err := r.upload(ctx, "x.json", 1); return err },
+		"download": func(ctx context.Context, r *remote) error { _, err := r.action(ctx, "Probe", nil); return err },
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				release := make(chan struct{})
+				defer close(release)
+				g := newFakeGuest(t)
+				g.intercept = func(_ context.Context, command string) error {
+					if command == "hang" {
+						<-release
+					}
+					return nil
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+				defer cancel()
+				start := time.Now()
+				err := call(ctx, newRemote(hungTransfers{g, release}, packer.TestUi(t), "test"))
+				if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != time.Minute {
+					t.Errorf("error %v after %s", err, time.Since(start))
+				}
+			})
+		})
+	}
 }

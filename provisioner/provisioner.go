@@ -427,7 +427,7 @@ func (r *run) writeJournal(ctx context.Context, journal *plan.Journal) error {
 		Source string `json:"source"`
 	}{}
 	if len(journal.Entries) > 0 {
-		source, err := r.remote.upload(fmt.Sprintf("journal-%02d.json", r.remote.seq+1), journal)
+		source, err := r.remote.upload(ctx, fmt.Sprintf("journal-%02d.json", r.remote.seq+1), journal)
 		if err != nil {
 			return fmt.Errorf("write the rollback journal: %w", err)
 		}

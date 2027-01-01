@@ -51,7 +51,7 @@ func (r *remote) install(ctx context.Context) error {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		if err := r.comm.Upload(r.path(name), bytes.NewReader(scripts[name]), nil); err != nil {
+		if err := r.uploadFile(ctx, name, scripts[name]); err != nil {
 			return fmt.Errorf("upload %s: %w", name, err)
 		}
 	}
@@ -78,14 +78,34 @@ func (r *remote) cleanup(ctx context.Context) error {
 
 // exec runs command on the guest, streaming its output to the Packer UI.
 func (r *remote) exec(ctx context.Context, command string) error {
-	cmd := &packer.RemoteCmd{Command: command}
-	if err := cmd.RunWithUi(ctx, r.comm, r.ui); err != nil {
+	return await(ctx, func() error {
+		cmd := &packer.RemoteCmd{Command: command}
+		if err := cmd.RunWithUi(ctx, r.comm, r.ui); err != nil {
+			return err
+		}
+		if code := cmd.ExitStatus(); code != 0 {
+			return fmt.Errorf("command exited with status %d", code)
+		}
+		return nil
+	})
+}
+
+// await runs call and stops waiting for it when ctx ends. Packer's communicator
+// can block on a dead connection without observing ctx, so without this a hung
+// call would outlast restart_timeout and a cancelled build. An abandoned call
+// ends with its connection; its result is discarded.
+func await(ctx context.Context, call func() error) error {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if code := cmd.ExitStatus(); code != 0 {
-		return fmt.Errorf("command exited with status %d", code)
+	done := make(chan error, 1)
+	go func() { done <- call() }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
 	}
-	return nil
 }
 
 // action runs one guest action. input, when not nil, is uploaded as JSON and
@@ -96,7 +116,7 @@ func (r *remote) action(ctx context.Context, name string, input any) ([]byte, er
 	prefix := fmt.Sprintf("%02d-%s", r.seq, strings.ToLower(name))
 	args := fmt.Sprintf(`-File "%s" -Action %s -OutputPath "%s"`, r.path(guest.EntryScript), name, r.path(prefix+"-output.json"))
 	if input != nil {
-		inputPath, err := r.upload(prefix+"-input.json", input)
+		inputPath, err := r.upload(ctx, prefix+"-input.json", input)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
@@ -106,21 +126,26 @@ func (r *remote) action(ctx context.Context, name string, input any) ([]byte, er
 		return nil, fmt.Errorf("guest action %s failed: %w", name, err)
 	}
 	var out bytes.Buffer
-	if err := r.comm.Download(r.path(prefix+"-output.json"), &out); err != nil {
+	download := func() error { return r.comm.Download(r.path(prefix+"-output.json"), &out) }
+	if err := await(ctx, download); err != nil {
 		return nil, fmt.Errorf("%s: download result: %w", name, err)
 	}
 	return bytes.TrimPrefix(out.Bytes(), []byte("\xef\xbb\xbf")), nil
 }
 
 // upload writes v as JSON to name in the working directory.
-func (r *remote) upload(name string, v any) (string, error) {
+func (r *remote) upload(ctx context.Context, name string, v any) (string, error) {
 	data, err := json.Marshal(v)
 	if err != nil {
 		return "", err
 	}
-	remotePath := r.path(name)
-	if err := r.comm.Upload(remotePath, bytes.NewReader(data), nil); err != nil {
+	if err := r.uploadFile(ctx, name, data); err != nil {
 		return "", fmt.Errorf("upload %s: %w", name, err)
 	}
-	return remotePath, nil
+	return r.path(name), nil
+}
+
+// uploadFile writes data to name in the working directory.
+func (r *remote) uploadFile(ctx context.Context, name string, data []byte) error {
+	return await(ctx, func() error { return r.comm.Upload(r.path(name), bytes.NewReader(data), nil) })
 }

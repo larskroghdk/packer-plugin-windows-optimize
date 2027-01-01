@@ -10,7 +10,7 @@ Start with the report (`report_path`). Every skipped, unsupported or failed opti
 | `the WinRM session (…) is not elevated` | The account isn't an administrator, or remote UAC filters its token. Use the built-in Administrator, or set `LocalAccountTokenFilterPolicy = 1` in the base image for local administrator accounts. |
 | `the guest PowerShell process is not 64-bit` | Packer started 32-bit PowerShell (`SysWOW64`). Check `remote_path` or a custom shell configuration in the builder. |
 | `cannot optimize …: unsupported Windows …` | A domain controller, Nano Server, Windows 8.1 or older, or a build older than 14393. See [supported OS](supported-os.md). |
-| `…; no changes were made` | The WinRM configuration couldn't be detected, or the rollback journal couldn't be read or written. The rest of the message names the cause. Look at `system.detection_errors`. |
+| `…; no changes were made` | The WinRM configuration couldn't be detected, or the rollback journal couldn't be read or written. The rest of the message names the cause. For WinRM, `system.detection_errors` has the details. |
 
 ## Configuration errors
 
@@ -28,7 +28,7 @@ Start with the report (`report_path`). Every skipped, unsupported or failed opti
 | Reason | Meaning |
 | --- | --- |
 | `excluded by configuration (…)` | An `exclude` pattern matched. |
-| `the WinRM service dependencies could not be detected, …` | Dry run only: `Detect` couldn't read the WinRM configuration. A run that applies changes stops instead. Look at `system.detection_errors`. |
+| `the WinRM service dependencies could not be detected, …` | `Detect` couldn't read the WinRM configuration. Only a dry run continues; any other run stops before changing anything. Look at `system.detection_errors`. |
 | `… WinRM … depends on it` or another protection reason | A change hits a protection rule. This is intended and can't be overridden. See [WinRM protection](connectivity.md). |
 | `the power configuration could not be detected` | The power API failed. Look at `system.detection_errors`. |
 | `not changed because the current value could not be restored: …` | The current value has a type the journal can't restore (for example a `REG_BINARY` value, or a boot or system start service), so the optimization is left alone. |

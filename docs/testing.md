@@ -21,7 +21,7 @@
 
 `provisioner/guest_test.go` implements the six guest actions as an in-memory Windows Server 2022 behind a `packer.Communicator`. The real provisioner runs against it end to end, through the same upload, command and download path it uses with WinRM. The fake fails the test when the plugin applies a protected or WinRM-dependency target, or applies anything that isn't already in the rollback journal.
 
-Scenarios: dry run changes nothing; apply then re-apply is idempotent and keeps the journal; rollback (dry run, full, and with an empty journal) restores every original value and removes the journal; a failed restore, and one that a restart reverts, stays in the journal; a change the guest rejects or doesn't persist fails, and only warns with `fail_on_error = false`; a WinRM regression fails the build even with `fail_on_error = false`; a WinRM dependency is never touched, and nothing is changed when the WinRM configuration is unknown; a cancelled build still removes the working directory; the restart wait survives lost connections, and ends at `restart_timeout` or when the build is cancelled; restart only with `reboot_if_required`, and a value reverted by the restart fails; non-elevated, 32-bit, domain controller and SSH builds are refused; unknown builds are optimized with a warning; the report describes the run.
+Scenarios: dry run changes nothing; apply then re-apply is idempotent and keeps the journal; rollback (dry run, full, and with an empty journal) restores every original value and removes the journal; a failed restore, and one that a restart reverts, stays in the journal; a change the guest rejects or doesn't persist fails, and only warns with `fail_on_error = false`; a WinRM regression fails the build even with `fail_on_error = false`; a WinRM dependency is never touched, and nothing is changed when the WinRM configuration is unknown; a cancelled build still removes the working directory; the restart wait survives lost connections, and ends at `restart_timeout`, also when a guest call hangs, or when the build is cancelled; a rollback whose restart failed restarts when it is run again; restart only with `reboot_if_required`, and a value reverted by the restart fails; non-elevated, 32-bit, domain controller and SSH builds are refused; unknown builds are optimized with a warning; the report describes the run.
 
 ## Guest script tests
 
@@ -42,6 +42,7 @@ They run with Pester 5 or 6 under `powershell.exe` (5.1), the PowerShell the plu
 | `WO_TEST_USE_SSL` | `true` for WinRM over HTTPS. |
 | `WO_TEST_ALLOW_CHANGES` | Must be `yes` to run the test that changes the VM. |
 | `WO_TEST_PROFILE` | Profile for the changing test. Defaults to `vdi`. |
+| `WO_TEST_REPORT_DIR` | Optional folder for the JSON reports. Without it they are deleted with the test's temporary folder. |
 | `WO_TEST_HYPERV_VM` | Optional Hyper-V VM name. A checkpoint is created before any change. |
 
 ```sh
@@ -52,4 +53,4 @@ WO_TEST_HOST=192.168.1.50 WO_TEST_PASSWORD=… make test-integration
 
 ## Before a release
 
-The fakes can't prove that WinRM, `powrprof` or directory permissions behave as expected, so a release needs a live run on a disposable VM: dry run, apply, second apply and rollback (`make test-integration` with `WO_TEST_ALLOW_CHANGES=yes`), plus an apply and a rollback of `storage.short_names_off` with `reboot_if_required = true`. Attach the reports to the release. No such run has been recorded for v0.1.0.
+The fakes can't prove that WinRM, `powrprof` or directory permissions behave as expected, so a release needs a live run on a disposable VM: dry run, apply, second apply and rollback (`make test-integration` with `WO_TEST_ALLOW_CHANGES=yes`), plus an apply and a rollback of `storage.short_names_off` with `reboot_if_required = true`. Set `WO_TEST_REPORT_DIR` to keep the integration reports, and run the restart check with the [Hyper-V example](../examples/README.md). Attach the reports to the release after checking them for account names (`system.winrm_user`). No such run has been recorded for v0.1.0.

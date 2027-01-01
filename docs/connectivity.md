@@ -21,7 +21,7 @@ A unit test checks that no catalog change matches a static rule. The rules are a
 
 ## 2. Dynamic rule: WinRM dependencies
 
-`Detect` walks the `ServicesDependedOn` tree of the WinRM service on the guest. No optimization may change the start type of any service in that tree. If the WinRM configuration couldn't be read, the plugin changes nothing: no service start type is planned, and a run with anything else to apply fails before the journal is written. A rollback stops in the same way. A dry run still shows the plan, with a warning.
+`Detect` walks the `ServicesDependedOn` tree of the WinRM service on the guest. No optimization may change the start type of any service in that tree. If the WinRM configuration couldn't be read, the plugin changes nothing: no service start type is planned, and the run fails before the journal is written, even when there is nothing left to apply. A rollback stops in the same way unless the journal is empty. A dry run still shows the plan, with a warning.
 
 ## 3. All or nothing
 

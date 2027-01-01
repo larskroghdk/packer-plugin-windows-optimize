@@ -46,11 +46,15 @@ func newHarness(t *testing.T) *harness {
 	}
 	useSSL, _ := strconv.ParseBool(os.Getenv("WO_TEST_USE_SSL"))
 	dir := t.TempDir()
+	reports := os.Getenv("WO_TEST_REPORT_DIR")
+	if reports == "" {
+		reports = filepath.Join(dir, "reports")
+	}
 	binary := filepath.Join(dir, "packer-plugin-windows-optimize")
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
 	}
-	h := &harness{t: t, pluginPath: filepath.Join(dir, "plugins"), host: host, username: username, password: password, useSSL: useSSL, reports: filepath.Join(dir, "reports")}
+	h := &harness{t: t, pluginPath: filepath.Join(dir, "plugins"), host: host, username: username, password: password, useSSL: useSSL, reports: reports}
 	h.command(nil, "go", "build", "-o", binary, "../..")
 	h.command(nil, "packer", "plugins", "install", "--path", binary, "github.com/larskroghdk/windows-optimize")
 	return h

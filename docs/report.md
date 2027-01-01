@@ -54,7 +54,7 @@ The plugin writes a JSON report to `report_path` at the end of every run, includ
 | --- | --- |
 | `mode` | `apply`, `dry_run`, `rollback` or `rollback_dry_run`. |
 | `system.known_release` | `false` for a build that isn't in the plugin's release tables. It is still optimized, with a warning. |
-| `system.detection_errors` | Parts of `Detect` that failed. A missing power configuration skips the power optimizations. A missing WinRM configuration skips the service optimizations, and a run that would change something stops before changing anything. |
+| `system.detection_errors` | Parts of `Detect` that failed. A missing power configuration skips the power optimizations. A missing WinRM configuration skips the service optimizations, and every run except a dry run stops before changing anything. |
 | `journal.added` | Entries this run recorded. Entries from earlier runs are kept unchanged. |
 | `connectivity` | Every WinRM check: after applying, after rollback, after restart. |
 | `reboot.required` | An applied (or restored) change needs a restart to take full effect. |
