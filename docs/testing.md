@@ -53,4 +53,21 @@ WO_TEST_HOST=192.168.1.50 WO_TEST_PASSWORD=… make test-integration
 
 ## Before a release
 
-The fakes can't prove that WinRM, `powrprof` or directory permissions behave as expected, so a release needs a live run on a disposable VM: dry run, apply, second apply and rollback (`make test-integration` with `WO_TEST_ALLOW_CHANGES=yes`), plus an apply and a rollback of `storage.short_names_off` with `reboot_if_required = true`. Set `WO_TEST_REPORT_DIR` to keep the integration reports, and run the restart check with the [Hyper-V example](../examples/README.md). Attach the reports to the release after checking them for account names (`system.winrm_user`). No such run has been recorded for v0.1.0.
+The fakes can't prove that WinRM, `powrprof` or directory permissions behave as expected, so a release needs a live run on a disposable VM: dry run, apply, second apply and rollback (`make test-integration` with `WO_TEST_ALLOW_CHANGES=yes`), plus an apply and a rollback of `storage.short_names_off` with `reboot_if_required = true`. Set `WO_TEST_REPORT_DIR` to keep the integration reports, and run the restart check as shown below. Attach the reports to the release after checking them for account names (`system.winrm_user`). No such run has been recorded for v0.1.0.
+
+For the restart check, replace the provisioners in a copy of the [Hyper-V example](../examples/README.md) with these two. Both reports must show `reboot.performed: true`, and the rollback report an empty journal.
+
+```hcl
+provisioner "windows-optimize" {
+  profile            = "custom"
+  include            = ["storage.short_names_off"]
+  reboot_if_required = true
+  report_path        = "restart-apply.json"
+}
+
+provisioner "windows-optimize" {
+  rollback           = true
+  reboot_if_required = true
+  report_path        = "restart-rollback.json"
+}
+```

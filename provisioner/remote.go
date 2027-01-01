@@ -92,8 +92,11 @@ func (r *remote) exec(ctx context.Context, command string) error {
 
 // await runs call and stops waiting for it when ctx ends. Packer's communicator
 // can block on a dead connection without observing ctx, so without this a hung
-// call would outlast restart_timeout and a cancelled build. An abandoned call
-// ends with its connection; its result is discarded.
+// call would outlast restart_timeout and a cancelled build.
+//
+// The guest may still finish an abandoned call, because Packer can't stop it.
+// That is safe: repeated uploads write the same scripts, every action has its
+// own result file, and original values are in the journal before any change.
 func await(ctx context.Context, call func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err

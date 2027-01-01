@@ -494,7 +494,7 @@ func TestReportDescribesRun(t *testing.T) {
 
 // TestProvisionRollbackRetryRestarts checks that a rollback whose restart
 // failed still restarts when it is run again, although the values already read
-// as restored.
+// as restored, and that a value this restart reverts stays in the journal.
 func TestProvisionRollbackRetryRestarts(t *testing.T) {
 	g := newFakeGuest(t)
 	if _, err := provision(t, g, map[string]any{"profile": "custom", "include": []string{"storage.short_names_off"}}); err != nil {
@@ -511,10 +511,15 @@ func TestProvisionRollbackRetryRestarts(t *testing.T) {
 		t.Fatalf("error %v, journal %s", err, g.journal)
 	}
 	g.intercept = nil
+	g.revertOnReboot[shortNamesValue] = catalog.Value{Present: true, Type: "DWord", Data: "1"}
+	if _, err := provision(t, g, cfg); err == nil || g.bootTime != 1 || len(g.journal) == 0 {
+		t.Fatalf("reverted by the restart: error %v, guest restarted %d times, journal %s", err, g.bootTime, g.journal)
+	}
+	clear(g.revertOnReboot)
 	if _, err := provision(t, g, cfg); err != nil {
 		t.Fatal(err)
 	}
-	if g.bootTime != 1 || len(g.journal) != 0 {
+	if g.bootTime != 2 || len(g.journal) != 0 {
 		t.Errorf("guest restarted %d times, journal %s", g.bootTime, g.journal)
 	}
 }
