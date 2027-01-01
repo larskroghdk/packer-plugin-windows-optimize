@@ -54,20 +54,24 @@ func newHarness(t *testing.T) *harness {
 		binary += ".exe"
 	}
 	h := &harness{t: t, pluginPath: filepath.Join(dir, "plugins"), host: host, username: username, password: password, useSSL: useSSL, reports: filepath.Join(dir, "reports")}
-	h.command("go", "build", "-o", binary, "../..")
-	h.command("packer", "plugins", "install", "--path", binary, "github.com/larskroghdk/windows-optimize")
+	h.command(nil, "go", "build", "-o", binary, "../..")
+	h.command(nil, "packer", "plugins", "install", "--path", binary, "github.com/larskroghdk/windows-optimize")
 	return h
 }
 
 // command runs a command with the private plugin directory and fails the test
 // when it fails.
 //
+// Parameters:
+//   - env: Extra environment variables. The failure message prints args but
+//     never env, so secrets belong here.
+//
 // Author: Lars Krogh
 // Version: 1.0.0
-func (h *harness) command(name string, args ...string) {
+func (h *harness) command(env []string, name string, args ...string) {
 	h.t.Helper()
 	cmd := exec.Command(name, args...)
-	cmd.Env = append(os.Environ(), "PACKER_PLUGIN_PATH="+h.pluginPath)
+	cmd.Env = append(append(os.Environ(), "PACKER_PLUGIN_PATH="+h.pluginPath), env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		h.t.Fatalf("%s %v: %v\n%s", name, args, err, out)
@@ -91,14 +95,13 @@ func (h *harness) build(name string, vars map[string]string) *report.Report {
 	args := []string{"build", "-color=false",
 		"-var", "host=" + h.host,
 		"-var", "username=" + h.username,
-		"-var", "password=" + h.password,
 		"-var", "use_ssl=" + strconv.FormatBool(h.useSSL),
 		"-var", "report_path=" + filepath.ToSlash(path),
 	}
 	for k, v := range vars {
 		args = append(args, "-var", k+"="+v)
 	}
-	h.command("packer", append(args, ".")...)
+	h.command([]string{"PKR_VAR_password=" + h.password}, "packer", append(args, ".")...)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		h.t.Fatal(err)
