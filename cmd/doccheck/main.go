@@ -13,6 +13,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -143,10 +144,5 @@ func exportedReceiver(d *ast.FuncDecl) bool {
 	if d.Recv == nil {
 		return true
 	}
-	recv := d.Recv.List[0].Type
-	if star, ok := recv.(*ast.StarExpr); ok {
-		recv = star.X
-	}
-	ident, ok := recv.(*ast.Ident)
-	return ok && ident.IsExported()
+	return token.IsExported(strings.TrimLeft(types.ExprString(d.Recv.List[0].Type), "*("))
 }
