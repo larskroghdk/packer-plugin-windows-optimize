@@ -1,4 +1,4 @@
-# 🩺 Troubleshooting
+# Troubleshooting
 
 Start with the report (`report_path`). Every skipped, unsupported or failed optimization has a `reason`, and every change has `before`, `after` and `expected`. Run with `PACKER_LOG=1` to see each guest action and its output.
 
@@ -10,14 +10,15 @@ Start with the report (`report_path`). Every skipped, unsupported or failed opti
 | `the WinRM session (…) is not elevated` | The account isn't an administrator, or remote UAC filters its token. Use the built-in Administrator, or set `LocalAccountTokenFilterPolicy = 1` in the base image for local administrator accounts. |
 | `the guest PowerShell process is not 64-bit` | Packer started 32-bit PowerShell (`SysWOW64`). Check `remote_path` or a custom shell configuration in the builder. |
 | `cannot optimize …: unsupported Windows …` | A domain controller, Nano Server, Windows 8.1 or older, or a build older than 14393. See [supported OS](supported-os.md). |
-| `…; no changes were made` | The scripts couldn't be uploaded or `Detect` failed. The rest of the message names the step. |
+| `…; no changes were made` | The WinRM configuration couldn't be detected, or the rollback journal couldn't be read or written. The rest of the message names the cause. Look at `system.detection_errors`. |
 
 ## Configuration errors
 
 | Message | Fix |
 | --- | --- |
 | `profile: custom selects nothing on its own` | Add the optimization IDs to `include`. |
-| `include[n]: "…" matches no optimization ID` | Check the ID against the [catalog](catalog.md). `*` matches one ID segment, for example `services.*`. |
+| `include[n]: "…" matches no optimization ID` | Check the ID against the [catalog](catalog.md). `*` matches any sequence of characters, for example `services.*`. |
+| `include[n]: "…" matches only high-risk optimizations` | List each of them by its exact ID. |
 | `exclude[n]: pattern "…" would exclude every optimization` | Choose a smaller profile instead of excluding everything. |
 | `rollback: … cannot be combined with it` | A rollback restores the whole journal. Remove `profile`, `categories`, `include` and `exclude`. |
 | `restart_timeout: must be at least 1m` | Use a longer timeout, for example `"15m"`. |
@@ -27,7 +28,7 @@ Start with the report (`report_path`). Every skipped, unsupported or failed opti
 | Reason | Meaning |
 | --- | --- |
 | `excluded by configuration (…)` | An `exclude` pattern matched. |
-| `the WinRM service dependencies could not be detected, …` | `Detect` couldn't read the WinRM service tree, so no service is changed (fail closed). Look at `system.detection_errors`. |
+| `the WinRM service dependencies could not be detected, …` | Dry run only: `Detect` couldn't read the WinRM configuration. A run that applies changes stops instead. Look at `system.detection_errors`. |
 | `… WinRM … depends on it` or another protection reason | A change hits a protection rule. This is intended and can't be overridden. See [WinRM protection](connectivity.md). |
 | `the power configuration could not be detected` | The power API failed. Look at `system.detection_errors`. |
 | `not changed because the current value could not be restored: …` | The current value has a type the journal can't restore (for example a `REG_BINARY` value, or a boot or system start service), so the optimization is left alone. |
@@ -62,6 +63,6 @@ The report says `reboot.required = true` when a restart is still needed but `reb
 
 | Symptom | Cause |
 | --- | --- |
-| `the rollback journal is empty` warning | Nothing was applied on this machine, or a previous rollback already restored everything. |
+| `The rollback journal is empty: nothing to restore.` | Nothing was applied on this machine, or a previous rollback already restored everything. |
 | `n journal entries could not be restored and were kept in the journal` | The failed entries stay in the journal with their reason in the report. Fix the cause and run the rollback again. |
 | Rollback restores a value you changed after the build | The journal holds the value from before the plugin first changed it, not later changes. Remove the journal (`%ProgramData%\packer-plugin-windows-optimize\journal.json`) once you no longer want to roll back. |

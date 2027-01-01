@@ -1,4 +1,4 @@
-# 🧪 Testing
+# Testing
 
 | Layer | Where | Runs on | Changes the machine |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@
 
 `provisioner/guest_test.go` implements the six guest actions as an in-memory Windows Server 2022 behind a `packer.Communicator`. The real provisioner runs against it end to end, through the same upload, command and download path it uses with WinRM. The fake fails the test when the plugin applies a protected or WinRM-dependency target, or applies anything that isn't already in the rollback journal.
 
-Scenarios: dry run changes nothing; apply then re-apply is idempotent and keeps the journal; rollback (dry run, full, and with an empty journal) restores every original value and removes the journal; a failed restore stays in the journal; a change the guest rejects or doesn't persist fails, and only warns with `fail_on_error = false`; a WinRM regression fails the build even with `fail_on_error = false`; a WinRM dependency is never touched, and unknown WinRM facts fail closed; restart only with `reboot_if_required`, and a value reverted by the restart fails; non-elevated, 32-bit, domain controller and SSH builds are refused; unknown builds are optimized with a warning; the report describes the run.
+Scenarios: dry run changes nothing; apply then re-apply is idempotent and keeps the journal; rollback (dry run, full, and with an empty journal) restores every original value and removes the journal; a failed restore, and one that a restart reverts, stays in the journal; a change the guest rejects or doesn't persist fails, and only warns with `fail_on_error = false`; a WinRM regression fails the build even with `fail_on_error = false`; a WinRM dependency is never touched, and nothing is changed when the WinRM configuration is unknown; a cancelled build still removes the working directory; the restart wait survives lost connections, and ends at `restart_timeout` or when the build is cancelled; restart only with `reboot_if_required`, and a value reverted by the restart fails; non-elevated, 32-bit, domain controller and SSH builds are refused; unknown builds are optimized with a warning; the report describes the run.
 
 ## Guest script tests
 
@@ -29,7 +29,7 @@ Scenarios: dry run changes nothing; apply then re-apply is idempotent and keeps 
 make test-ps
 ```
 
-They run with Pester 5 or 6 under `powershell.exe` (5.1), the PowerShell the plugin uses on the guest. Registry and service-key reads run against a scratch key under HKCU used as the root, power reads use the real power API without writing, and `sc.exe`, `powercfg.exe` and the ScheduledTasks cmdlets are mocked. The entry-point tests run the read-only actions in a child process and check the JSON contract, the exit codes and that the output has no byte order mark.
+They run with Pester 5 or 6 under `powershell.exe` (5.1), the PowerShell the plugin uses on the guest. Registry and service-key reads run against a scratch key under HKCU used as the root, power reads use the real power API without writing, and `sc.exe`, `powercfg.exe` and the ScheduledTasks cmdlets are mocked. The entry-point tests run the read-only actions, and `WriteJournal` with `ProgramData` redirected to a temporary folder, in a child process and check the JSON contract, the exit codes and that the output has no byte order mark.
 
 ## Live integration tests
 
@@ -48,16 +48,8 @@ They run with Pester 5 or 6 under `powershell.exe` (5.1), the PowerShell the plu
 WO_TEST_HOST=192.168.1.50 WO_TEST_PASSWORD=… make test-integration
 ```
 
-`TestDryRun` is read-only. `TestApplyIdempotentRollback` applies the profile, applies it again and expects no changes, then rolls back and expects an empty journal. ⚠️ It changes the VM and restarts nothing, but use a disposable VM or a checkpoint. It never runs unless `WO_TEST_ALLOW_CHANGES=yes`.
+`TestDryRun` is read-only. `TestApplyIdempotentRollback` applies the profile, applies it again and expects no changes, then rolls back and expects an empty journal. It changes the VM and restarts nothing, but use a disposable VM or a checkpoint. It never runs unless `WO_TEST_ALLOW_CHANGES=yes`.
 
-## What has been verified
+## Before a release
 
-| Check | Result |
-| --- | --- |
-| `gofmt`, `go vet`, `staticcheck`, `doccheck`, `psdoccheck`, `catalogdoc -check` | clean |
-| PSScriptAnalyzer (warnings and errors, Windows PowerShell 5.1 and pwsh) | clean |
-| Go tests | pass |
-| Pester 6.2 on Windows PowerShell 5.1 (Windows 11 25H2) | pass |
-| Read-only guest actions (`Detect`, `Probe`, `Inspect`, `ReadJournal`) on Windows 11 25H2, non-elevated | correct JSON |
-| `packer plugins install --path` and `packer validate` of the examples (Packer 1.16) | pass |
-| Live apply and rollback against a VM | not run; requires a disposable VM and explicit authorization |
+The fakes can't prove that WinRM, `powrprof` or directory permissions behave as expected, so a release needs a live run on a disposable VM: dry run, apply, second apply and rollback (`make test-integration` with `WO_TEST_ALLOW_CHANGES=yes`), plus an apply and a rollback of `storage.short_names_off` with `reboot_if_required = true`. Attach the reports to the release. No such run has been recorded for v0.1.0.

@@ -1,6 +1,6 @@
-# ⚙️ Configuration reference
+# Configuration reference
 
-💡 All options are optional. Validation runs in `packer validate`, so a typo fails before a VM is started.
+All options are optional. Validation runs in `packer validate`, so a typo fails before a VM is started.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@
 | `restart_timeout` | duration | `30m` | How long to wait for WinRM after the restart. Minimum `1m`. |
 | `report_path` | string | `windows-optimize-report-<build name>.json` | Where the [report](report.md) is written on the machine running Packer. Missing directories are created. |
 
-## 🆔 Optimization IDs and patterns
+## Optimization IDs and patterns
 
 IDs look like `category.name`, for example `power.no_idle_sleep` or `ux.widgets`. The full list is in [catalog.md](catalog.md).
 
@@ -34,7 +34,7 @@ provisioner "windows-optimize" {
 }
 ```
 
-## 🎯 Target IDs
+## Target IDs
 
 The report and the journal identify each change by its target:
 
@@ -49,7 +49,7 @@ The report and the journal identify each change by its target:
 
 Power settings are written to the scheme that will be active after the run: High performance when `power.high_performance_scheme` is applied and that scheme is installed, the active scheme otherwise.
 
-## 🧩 Typical combinations
+## Typical combinations
 
 ```hcl
 # Plan only, to review the report before a real build.

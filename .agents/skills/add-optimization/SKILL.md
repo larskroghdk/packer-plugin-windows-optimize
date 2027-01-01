@@ -41,7 +41,7 @@ In `internal/catalog/optimizations.go`:
 1. `go test ./internal/catalog/ ./internal/plan/`. `TestCatalogIsValid`, `TestCatalogNeverTouchesProtectedTargets` and `TestNoSecurityControlIsDisabled` cover the new entry automatically.
 2. If the profile or OS rules matter to a test expectation (counts in `TestProfileSelection`, `TestApplicability`, `TestApplyCycleAndIdempotency`), update it.
 3. `make catalog` to regenerate `docs/catalog.md`.
-4. Update `docs/profiles.md` if a profile's contents changed, and `docs/research.md` if the candidate came from the original scripts.
+4. Update `docs/profiles.md` if a profile's contents changed, and `docs/research.md` if you rejected an alternative.
 5. `make check`.
 
 ## 5. Verify on a guest

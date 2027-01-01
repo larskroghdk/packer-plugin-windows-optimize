@@ -1,4 +1,4 @@
-# 📦 Examples
+# Examples
 
 | Example | Builder | Use it to |
 | --- | --- | --- |

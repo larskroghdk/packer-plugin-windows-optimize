@@ -1,4 +1,4 @@
-# 🛡️ WinRM protection
+# WinRM protection
 
 Packer talks to the guest over WinRM for the whole build. An optimization that stops a service WinRM needs, changes a firewall rule, or makes the machine sleep would end the build in the middle, often leaving the VM in an unknown state. The plugin prevents this in four layers.
 

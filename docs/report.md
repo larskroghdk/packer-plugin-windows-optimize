@@ -1,4 +1,4 @@
-# 📊 Report
+# Report
 
 The plugin writes a JSON report to `report_path` at the end of every run, including failed runs, and prints a summary in the Packer log. `schema_version` changes when the format changes incompatibly.
 

@@ -1,23 +1,23 @@
-# ⚡ packer-plugin-windows-optimize
+# packer-plugin-windows-optimize
 
 Build status: [![Build](https://github.com/larskroghdk/packer-plugin-windows-optimize/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/larskroghdk/packer-plugin-windows-optimize/actions/workflows/build.yml)
 
 A Packer provisioner that applies a small, validated set of Windows performance and image optimizations over WinRM. Every change is inspected first, recorded for rollback, applied, and verified by reading it back. Nothing that could cut off Packer's own WinRM session is changed, and nothing weakens Windows security.
 
-## ✨ What it does
+## What it does
 
-1. 🔍 Detects the OS, build, edition, installation type and architecture, the WinRM configuration with every service WinRM depends on, and the power schemes.
-2. 🎯 Selects the optimizations of the chosen [profile](docs/profiles.md) that apply to that system. The rest are reported as unsupported.
-3. 🛡️ Skips any optimization that touches a [protected](docs/connectivity.md) target: the WinRM service and its dependencies, networking, the firewall, authentication, Defender, Windows Update and event logging. When the guest state needed to decide is unknown, it skips (fails closed).
-4. 🧭 Inspects every target. Optimizations already in place are **compliant** and left alone, so a second run changes nothing.
-5. 📒 Records the original value of everything it is about to change in a [rollback journal](docs/architecture.md#rollback-journal) on the guest, **before** changing anything.
-6. ✅ Applies the changes, reads every value back, and checks that WinRM still works and is configured as before.
-7. 🔁 Optionally restarts, waits for WinRM, and verifies again.
-8. 📊 Writes a JSON [report](docs/report.md) in every case, including failures.
+1. Detects the OS, build, edition, installation type and architecture, the WinRM configuration with every service WinRM depends on, and the power schemes.
+2. Selects the optimizations of the chosen [profile](docs/profiles.md) that apply to that system. The rest are reported as unsupported.
+3. Skips any optimization that touches a [protected](docs/connectivity.md) target: the WinRM service and its dependencies, networking, the firewall, authentication, Defender, Windows Update and event logging. When the guest state needed to decide is unknown, it skips (fails closed).
+4. Inspects every target. Optimizations already in place are **compliant** and left alone, so a second run changes nothing.
+5. Records the original value of everything it is about to change in a [rollback journal](docs/architecture.md#rollback-journal) on the guest, **before** changing anything.
+6. Applies the changes, reads every value back, and checks that WinRM still works and is configured as before.
+7. Optionally restarts, waits for WinRM, and verifies again.
+8. Writes a JSON [report](docs/report.md) in every case, including failures.
 
 `rollback = true` restores every journaled value and removes the journal.
 
-## 💻 Supported operating systems
+## Supported operating systems
 
 | OS | Build | Installation types |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ A Packer provisioner that applies a small, validated set of Windows performance 
 
 Each optimization declares the installation types, builds and editions it applies to. See the [compatibility matrix](docs/catalog.md#os-compatibility-matrix). Newer builds are accepted with a warning. Domain controllers and older releases are rejected. Details are in [docs/supported-os.md](docs/supported-os.md).
 
-## 🚀 Usage
+## Usage
 
 ```hcl
 packer {
@@ -60,9 +60,9 @@ build {
 | `vdi` | `performance` plus changes for non-persistent virtual desktops that cost features on a regular machine. Inspired by the Microsoft VDI guidance and Citrix Optimizer, each setting validated separately. |
 | `custom` | Only what `include` lists. |
 
-🔌 The communicator must be `winrm` with an elevated administrator session. All options are in [docs/configuration.md](docs/configuration.md), and complete templates are in [examples/](examples/).
+The communicator must be `winrm` with an elevated administrator session. All options are in [docs/configuration.md](docs/configuration.md), and complete templates are in [examples/](examples/).
 
-## 📚 Documentation
+## Documentation
 
 | Document | Covers |
 | --- | --- |
@@ -75,11 +75,11 @@ build {
 | [WinRM protection](docs/connectivity.md) | How the Packer session is protected |
 | [Security](docs/security.md) | What the plugin never changes, and the trust model |
 | [Report](docs/report.md) | The JSON report |
-| [Research](docs/research.md) | Sources evaluated, rejected optimizations, reuse of the original scripts |
+| [Research](docs/research.md) | Sources evaluated and rejected optimizations |
 | [Testing](docs/testing.md) | Unit, Pester, fake-guest and live tests |
 | [Troubleshooting](docs/troubleshooting.md) | Common failures and what to do |
 
-## 🔧 Development
+## Development
 
 Requires Go 1.26, `staticcheck`, Packer, `pwsh` with PSScriptAnalyzer, and Windows PowerShell 5.1 with Pester for the guest-script tests.
 
@@ -90,4 +90,4 @@ make generate   # regenerate provisioner/config.hcl2spec.go
 make build      # build the plugin binary
 ```
 
-🤝 See [CONTRIBUTING.md](CONTRIBUTING.md). Agent guidance and hard constraints: [AGENTS.md](AGENTS.md) and [INVARIANTS.md](INVARIANTS.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Agent guidance and hard constraints: [AGENTS.md](AGENTS.md) and [INVARIANTS.md](INVARIANTS.md).

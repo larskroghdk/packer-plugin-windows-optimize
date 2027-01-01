@@ -1,4 +1,4 @@
-# 🎯 Profiles
+# Profiles
 
 A profile is a named selection of optimizations. Profiles are cumulative: `performance` contains everything in `recommended`, and `vdi` contains everything in `performance`. On every system the plugin applies only the optimizations whose OS rules match, and reports the rest as unsupported. The OS columns are in the [compatibility matrix](catalog.md#os-compatibility-matrix).
 
