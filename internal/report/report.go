@@ -30,6 +30,7 @@ type Report struct {
 	FinishedAt    time.Time      `json:"finished_at"`
 	Mode          string         `json:"mode"`
 	Profile       string         `json:"profile"`
+	Error         string         `json:"error,omitempty"`
 	System        System         `json:"system"`
 	Summary       Summary        `json:"summary"`
 	Rollback      *RollbackInfo  `json:"rollback,omitempty"`
@@ -133,6 +134,7 @@ type Input struct {
 	FinishedAt   time.Time
 	Mode         string
 	Profile      string
+	Error        string
 	Facts        *facts.Facts
 	Release      *facts.Release
 	Plan         *plan.Plan
@@ -153,6 +155,7 @@ func Build(in Input) *Report {
 		FinishedAt:    in.FinishedAt.UTC(),
 		Mode:          in.Mode,
 		Profile:       in.Profile,
+		Error:         in.Error,
 		Journal:       in.Journal,
 		Connectivity:  nonNil(in.Connectivity),
 		Reboot:        in.Reboot,

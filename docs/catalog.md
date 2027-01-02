@@ -192,7 +192,7 @@ Disables the Xbox Live Auth Manager and Xbox Live Game Save services and the Xbo
 
 - `service:XblAuthManager` → `disabled`
 - `service:XblGameSave` → `disabled`
-- `scheduled_task:\Microsoft\Windows\XblGameSave\XblGameSaveTask` → `disabled`
+- `scheduled_task:\Microsoft\XblGameSave\XblGameSaveTask` → `disabled`
 
 **Sources:**
 
@@ -216,7 +216,7 @@ Disables the Xbox Live Auth Manager, Xbox Live Game Save, Xbox Live Networking a
 - `service:XblGameSave` → `disabled`
 - `service:XboxNetApiSvc` → `disabled`
 - `service:XboxGipSvc` → `disabled`
-- `scheduled_task:\Microsoft\Windows\XblGameSave\XblGameSaveTask` → `disabled`
+- `scheduled_task:\Microsoft\XblGameSave\XblGameSaveTask` → `disabled`
 
 **Sources:**
 
@@ -553,7 +553,7 @@ Sets the Enable news and interests on the taskbar policy to disabled on Windows 
 
 | Class | Lowest profile | Applies to | Restart |
 | --- | --- | --- | --- |
-| optional | performance | Windows client; build 19041 or later | no |
+| optional | performance | Windows client; build 19042 or later | no |
 
 Sets the Allow search highlights policy to disabled, so the search box and search home no longer download and show trending web content.
 
@@ -593,7 +593,7 @@ Sets the Do not display Server Manager automatically at logon policy. Server Man
 
 | Class | Lowest profile | Applies to | Restart |
 | --- | --- | --- | --- |
-| high_risk | explicit include only | Windows client | no |
+| high_risk | explicit include only | Windows client; build 15063 or later | no |
 
 Sets the Let Windows apps run in the background policy to Force Deny. Packaged apps then only run while they are in the foreground, which removes their background work from every session.
 
@@ -669,7 +669,7 @@ Sets the Turn off System Restore policy. Windows stops creating restore points, 
 
 **Sources:**
 
-- [Policy CSP - ADMX_SystemRestore: SR_DisableSR](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-systemrestore#sr_disablesr)
+- [Policy CSP - System: DisableSystemRestore](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-system#disablesystemrestore)
 - [Optimizing Windows configuration for VDI desktops](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration)
 
 ## Windows Update
@@ -736,7 +736,7 @@ Sets the Disable Windows Error Reporting policy and disables the QueueReporting 
 
 **Sources:**
 
-- [WER settings](https://learn.microsoft.com/windows/win32/wer/wer-settings)
+- [Policy CSP - ErrorReporting: DisableWindowsErrorReporting](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-errorreporting#disablewindowserrorreporting)
 - [Optimizing Windows configuration for VDI desktops](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration)
 
 ### diagnostics.shutdown_event_tracker_off

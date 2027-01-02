@@ -15,7 +15,9 @@ const (
 	SubgroupDisk          = "0012ee47-9041-4b5d-9b77-535fba8b1442"
 	SettingDiskIdle       = "6738e2c4-e8a5-4a42-b16a-e040e769756e"
 	firstWindows11Build   = 22000
+	firstWindows10_1703   = 15063
 	firstWindows10_2004   = 19041
+	firstWindows10_20H2   = 19042
 	lastWindows10Build    = 19045
 )
 
@@ -105,7 +107,7 @@ var optimizations = []Optimization{
 		Changes: []Change{
 			serviceStart("XblAuthManager", ServiceDisabled),
 			serviceStart("XblGameSave", ServiceDisabled),
-			taskState(`\Microsoft\Windows\XblGameSave\`, "XblGameSaveTask", TaskDisabled),
+			taskState(`\Microsoft\XblGameSave\`, "XblGameSaveTask", TaskDisabled),
 		},
 	},
 	{
@@ -123,7 +125,7 @@ var optimizations = []Optimization{
 			serviceStart("XblGameSave", ServiceDisabled),
 			serviceStart("XboxNetApiSvc", ServiceDisabled),
 			serviceStart("XboxGipSvc", ServiceDisabled),
-			taskState(`\Microsoft\Windows\XblGameSave\`, "XblGameSaveTask", TaskDisabled),
+			taskState(`\Microsoft\XblGameSave\`, "XblGameSaveTask", TaskDisabled),
 		},
 	},
 	{
@@ -336,7 +338,7 @@ var optimizations = []Optimization{
 		Category:       CategoryUserExperience,
 		Classification: ClassOptional,
 		Profile:        ProfilePerformance,
-		Applies:        Applicability{Installations: clientOnly, MinBuild: firstWindows10_2004},
+		Applies:        Applicability{Installations: clientOnly, MinBuild: firstWindows10_20H2},
 		References:     []Reference{{"Policy CSP - Search: AllowSearchHighlights", "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-search#allowsearchhighlights"}},
 		Changes:        []Change{registryDWORD(`SOFTWARE\Policies\Microsoft\Windows\Windows Search`, "EnableDynamicContentInWSB", 0)},
 	},
@@ -360,7 +362,7 @@ var optimizations = []Optimization{
 		Category:       CategoryUserExperience,
 		Classification: ClassHighRisk,
 		Profile:        ProfileNone,
-		Applies:        Applicability{Installations: clientOnly},
+		Applies:        Applicability{Installations: clientOnly, MinBuild: firstWindows10_1703},
 		References:     []Reference{{"Policy CSP - Privacy: LetAppsRunInBackground", "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-privacy#letappsruninbackground"}},
 		Changes:        []Change{registryDWORD(`SOFTWARE\Policies\Microsoft\Windows\AppPrivacy`, "LetAppsRunInBackground", 2)},
 	},
@@ -406,7 +408,7 @@ var optimizations = []Optimization{
 		Profile:        ProfileVDI,
 		Applies:        Applicability{Installations: clientOnly},
 		References: []Reference{
-			{"Policy CSP - ADMX_SystemRestore: SR_DisableSR", "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-admx-systemrestore#sr_disablesr"},
+			{"Policy CSP - System: DisableSystemRestore", "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-system#disablesystemrestore"},
 			refVDI,
 		},
 		Changes: []Change{registryDWORD(`SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore`, "DisableSR", 1)},
@@ -448,7 +450,7 @@ var optimizations = []Optimization{
 		Profile:        ProfileVDI,
 		Applies:        Applicability{Installations: everyInstallation},
 		References: []Reference{
-			{"WER settings", "https://learn.microsoft.com/windows/win32/wer/wer-settings"},
+			{"Policy CSP - ErrorReporting: DisableWindowsErrorReporting", "https://learn.microsoft.com/windows/client-management/mdm/policy-csp-errorreporting#disablewindowserrorreporting"},
 			refVDI,
 		},
 		Changes: []Change{

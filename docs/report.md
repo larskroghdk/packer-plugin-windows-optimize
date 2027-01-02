@@ -53,6 +53,7 @@ The plugin writes a JSON report to `report_path` at the end of every run, includ
 | Field | Meaning |
 | --- | --- |
 | `mode` | `apply`, `dry_run`, `rollback` or `rollback_dry_run`. |
+| `error` | Why the run failed. Left out when it succeeded. |
 | `system.known_release` | `false` for a build that isn't in the plugin's release tables. It is still optimized, with a warning. |
 | `system.detection_errors` | Parts of `Detect` that failed. A missing power configuration skips the power optimizations. A missing WinRM configuration skips the service optimizations, and every run except a dry run stops before changing anything. |
 | `journal.added` | Entries this run recorded. Entries from earlier runs are kept unchanged. |
@@ -66,7 +67,7 @@ The plugin writes a JSON report to `report_path` at the end of every run, includ
 | --- | --- |
 | `applied` | Every pending change was applied and read back with the wanted value. |
 | `compliant` | Every target already had the wanted value. Nothing was changed. |
-| `pending` | Dry run only: something would change. |
+| `pending` | Something would change, but this run didn't do it or didn't verify it: a dry run, or a run that stopped early (see `error`). |
 | `skipped` | Excluded, protected, the guest state needed to decide is unknown, or a current value couldn't be restored later. `reason` says which. |
 | `unsupported` | The OS rules don't match this system, or none of its targets exist (for example a service that isn't installed). |
 | `failed` | A target couldn't be inspected, applied or verified, or didn't survive the restart. |
@@ -78,6 +79,6 @@ The plugin writes a JSON report to `report_path` at the end of every run, includ
 ## Using the report in a pipeline
 
 ```sh
-jq -e '.summary.failed == 0 and .summary.pending == 0' windows-optimize-report-ws2022.json
+jq -e '.error == null and .summary.failed == 0 and .summary.pending == 0' windows-optimize-report-ws2022.json
 jq -r '.optimizations[] | select(.status == "skipped") | "\(.id): \(.reason)"' windows-optimize-report-ws2022.json
 ```

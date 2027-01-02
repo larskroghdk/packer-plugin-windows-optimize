@@ -9,6 +9,7 @@
 | Product type | Installation type | Classified as | Accepted builds |
 | --- | --- | --- | --- |
 | 1 (workstation) | `Client` | `client` | 14393 and later |
+| 3 (server), edition `ServerRdsh` (Enterprise multi-session) | `Client` | `client` | 14393 and later |
 | 3 (server) | `Server` | `server_desktop` | 14393 and later |
 | 3 (server) | `Server Core` | `server_core` | 14393 and later |
 | 2 (domain controller) | any | rejected | — |

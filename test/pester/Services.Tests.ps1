@@ -14,7 +14,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.1.0
+    Version : 1.2.0
 #>
 
 
@@ -93,15 +93,17 @@ Describe 'Set-WOServiceStartType' {
 }
 
 Describe 'Scheduled task functions' {
-    It 'reports a disabled task as disabled' {
-        Mock Get-ScheduledTask { [PSCustomObject]@{ State = 'Disabled' } }
-        (Get-WOScheduledTaskState -TaskPath '\Microsoft\Windows\Maps\' -TaskName 'MapsToastTask').data | Should -Be 'disabled'
-    }
-    It 'reports a ready or running task as enabled' {
-        Mock Get-ScheduledTask { [PSCustomObject]@{ State = 'Running' } }
-        $state = Get-WOScheduledTaskState -TaskPath '\Microsoft\Windows\Maps\' -TaskName 'MapsToastTask'
-        $state.present | Should -BeTrue
-        $state.data | Should -Be 'enabled'
+    It 'reports a <State> task with Enabled <Enabled> as <Expected>' -TestCases @(
+        @{ State = 'Disabled'; Enabled = $false; Expected = 'disabled' }
+        @{ State = 'Running'; Enabled = $false; Expected = 'disabled' }
+        @{ State = 'Ready'; Enabled = $true; Expected = 'enabled' }
+        @{ State = 'Running'; Enabled = $true; Expected = 'enabled' }
+    ) {
+        $task = [PSCustomObject]@{ State = $State; Settings = [PSCustomObject]@{ Enabled = $Enabled } }
+        Mock Get-ScheduledTask { $task }
+        $result = Get-WOScheduledTaskState -TaskPath '\Microsoft\Windows\Maps\' -TaskName 'MapsToastTask'
+        $result.present | Should -BeTrue
+        $result.data | Should -Be $Expected
     }
     It 'reports a missing task as absent' {
         (Get-WOScheduledTaskState -TaskPath '\Microsoft\Windows\Nothing\' -TaskName 'Nothing').present | Should -BeFalse

@@ -14,7 +14,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.0.1
+    Version : 1.0.2
 #>
 
 
@@ -24,9 +24,10 @@ function Get-WOScheduledTaskState {
         Reads whether a scheduled task is enabled.
 
     .DESCRIPTION
-        Returns data 'disabled' when the task state is Disabled and 'enabled' otherwise. A task
-        that does not exist is reported as absent. Any other error is thrown, so an
-        unreadable task is never mistaken for a missing one.
+        Returns data 'enabled' or 'disabled' from the task settings, because the task state is
+        Running while an instance of a disabled task runs. A task that does not exist is
+        reported as absent. Any other error is thrown, so an unreadable task is never
+        mistaken for a missing one.
 
     .PARAMETER TaskPath
         The task folder, starting and ending with a backslash.
@@ -55,7 +56,7 @@ function Get-WOScheduledTaskState {
         }
         throw
     }
-    $state = if ($task.State.ToString() -eq 'Disabled') { 'disabled' } else { 'enabled' }
+    $state = if ($task.Settings.Enabled) { 'enabled' } else { 'disabled' }
     [PSCustomObject]@{ present = $true; type = $null; data = $state }
 }
 
