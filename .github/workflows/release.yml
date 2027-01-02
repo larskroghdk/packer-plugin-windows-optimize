@@ -8,11 +8,33 @@ permissions:
   contents: read
 
 jobs:
+  tag:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a SemVer tag on main
+        run: |
+          number='(0|[1-9][0-9]*)'
+          label='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v$number\.$number\.$number(-$label(\.$label)*)?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME is not a version such as v1.2.3 or v1.2.3-rc.1"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points to a commit that is not on main"
+            exit 1
+          fi
   check:
+    needs: tag
     uses: ./.github/workflows/build.yml
   release:
     needs: check
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
@@ -23,6 +45,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
       - name: Determine Packer plugin API version
         run: |
           go build -o "$RUNNER_TEMP/packer-plugin-windows-optimize" .

@@ -36,6 +36,8 @@ The catalog also contains nothing that weakens passwords, accounts, SMB, TLS, Sm
 
 Release archives are listed in a `SHA256SUMS` file signed with the maintainer's GPG key. Packer checks the checksum on install.
 
+The release workflow publishes only a version tag on a commit that is on `main`, after every check has passed. It builds without a shared cache, in the `release` environment.
+
 ## Reporting a vulnerability
 
 Report security issues privately, as described in the [security policy](../.github/SECURITY.md), not in a public issue.
