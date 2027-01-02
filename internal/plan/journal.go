@@ -20,7 +20,9 @@ type Journal struct {
 	Entries       []JournalEntry `json:"entries"`
 }
 
-// JournalEntry is the original value of one target.
+// JournalEntry is the original value of one target. BootTime is the boot time
+// of the guest when a change that needs a restart was last applied, so a later
+// run can tell whether the restart is still outstanding.
 type JournalEntry struct {
 	ID             string         `json:"id"`
 	Optimization   string         `json:"optimization"`
@@ -28,6 +30,7 @@ type JournalEntry struct {
 	Original       catalog.Value  `json:"original"`
 	RebootRequired bool           `json:"reboot_required"`
 	RecordedAt     time.Time      `json:"recorded_at"`
+	BootTime       string         `json:"boot_time,omitempty"`
 }
 
 // ParseJournal decodes the journal the guest returned. Empty data means there
@@ -51,27 +54,35 @@ func ParseJournal(data []byte) (*Journal, error) {
 
 // Record adds the original value of each change that is about to be applied.
 // A target that is already in the journal keeps its entry, so the journal
-// always holds the value from before the first run that changed it.
-func (j *Journal) Record(changes []*ChangeItem, now time.Time) int {
-	known := map[string]bool{}
-	for _, e := range j.Entries {
-		known[strings.ToLower(e.ID)] = true
+// always holds the value from before the first run that changed it. Only its
+// boot time is updated, when the change needs a restart.
+func (j *Journal) Record(changes []*ChangeItem, now time.Time, bootTime string) int {
+	known := map[string]int{}
+	for i, e := range j.Entries {
+		known[strings.ToLower(e.ID)] = i
 	}
 	added := 0
 	for _, c := range changes {
-		if c.Restore == nil || known[strings.ToLower(c.ID())] {
+		if c.Restore == nil {
 			continue
 		}
-		j.Entries = append(j.Entries, JournalEntry{
-			ID:             c.ID(),
-			Optimization:   c.OptimizationID,
-			Target:         c.Change.Target,
-			Original:       *c.Restore,
-			RebootRequired: c.RebootRequired,
-			RecordedAt:     now.UTC(),
-		})
-		known[strings.ToLower(c.ID())] = true
-		added++
+		i, ok := known[strings.ToLower(c.ID())]
+		if !ok {
+			i = len(j.Entries)
+			known[strings.ToLower(c.ID())] = i
+			j.Entries = append(j.Entries, JournalEntry{
+				ID:             c.ID(),
+				Optimization:   c.OptimizationID,
+				Target:         c.Change.Target,
+				Original:       *c.Restore,
+				RebootRequired: c.RebootRequired,
+				RecordedAt:     now.UTC(),
+			})
+			added++
+		}
+		if c.RebootRequired {
+			j.Entries[i].BootTime = bootTime
+		}
 	}
 	return added
 }

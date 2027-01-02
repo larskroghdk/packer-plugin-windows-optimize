@@ -34,11 +34,11 @@ flowchart TD
     E --> F[Evaluate:<br/>compliant / pending / skipped / unsupported / failed]
     F -- dry_run --> R2[Write report]
     F --> G[Record originals in journal]
-    G --> H[Apply]
+    G --> H[Apply, the power scheme last]
     H --> I[Re-inspect and verify]
     I --> J[Probe WinRM and compare]
     J --> K{Restart needed and<br/>reboot_if_required?}
-    K -- yes --> L[Restart, wait for new boot time,<br/>reinstall scripts, probe, re-verify]
+    K -- yes --> L[Restart, wait for new boot time,<br/>compare WinRM, re-verify]
     K -- no --> R2
     L --> R2
 ```
@@ -47,7 +47,7 @@ Each guest action is one `powershell.exe -NoProfile -NonInteractive -ExecutionPo
 
 | Action | Input | Output |
 | --- | --- | --- |
-| `Detect` | — | OS, session, WinRM (service, dependencies, listeners, auth), power schemes, detection errors |
+| `Detect` | — | OS, last boot time, session, WinRM (service, dependencies, listeners, auth), power schemes, detection errors |
 | `Probe` | — | WinRM, session, last boot time |
 | `Inspect` | `[{id, target}]` | `{items: [{id, present, type, data, error}]}` |
 | `Apply` | `[{id, target, want}]` | `{items: [{id, ok, error}]}` |
@@ -73,7 +73,7 @@ A value the plugin can't write back (a registry value of another type, a boot or
 
 ## Rollback journal
 
-`%ProgramData%\packer-plugin-windows-optimize\journal.json` holds one entry per target the plugin has changed: the target, the original value, the optimization, whether it needs a restart, and when it was recorded.
+`%ProgramData%\packer-plugin-windows-optimize\journal.json` holds one entry per target the plugin has changed: the target, the original value, the optimization, whether it needs a restart, when it was recorded and, for a change that needs a restart, the boot time when it was last applied.
 
 - The journal is replaced with `File.Replace`, which keeps the old file when it fails. `Move-Item -Force` deletes the old file first.
 - Entries are added **before** the apply step. If the build dies halfway, the journal already covers everything that may have changed.
@@ -83,9 +83,13 @@ A value the plugin can't write back (a registry value of another type, a boot or
 - Rollback only restores targets that a catalog optimization changes. Any other entry fails without being touched and stays in the journal, so even an edited journal can't make rollback change WinRM or a security control.
 - Sysprep doesn't remove the journal. Images deployed from the template can be rolled back to the pre-optimization state with the same plugin.
 
+## Power scheme
+
+Power settings are written to the scheme that will be active after the run. When the run activates another scheme, that happens last, in its own `Apply`, and only when the selected sleep settings of that scheme read back correctly and the WinRM check after the other changes passed. Otherwise the guest could suspend during the build. If the scheme doesn't become active, its settings have no effect and are reported as failed.
+
 ## Idempotency
 
-A second run with the same configuration inspects every target, finds it compliant, writes nothing, and doesn't ask for a restart. The plan and fake-guest tests check this for the `vdi` profile, which contains the other profiles.
+A second run with the same configuration inspects every target, finds it compliant, and writes nothing. It asks for a restart only when an earlier run applied a change that needs one and the guest hasn't restarted since, which the boot time in the journal shows. The plan and fake-guest tests check this for the `vdi` profile, which contains the other profiles.
 
 ## Design decisions
 

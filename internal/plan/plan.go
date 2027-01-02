@@ -56,6 +56,8 @@ type Item struct {
 	Status       Status
 	Reason       string
 	Changes      []*ChangeItem
+
+	restartOutstanding bool
 }
 
 // ChangeItem is one change with its resolved target. Before is the state found
@@ -78,6 +80,9 @@ func (c *ChangeItem) ID() string { return c.Change.Target.ID() }
 // Plan holds one item per selected optimization, in catalog order.
 type Plan struct {
 	Items []*Item
+
+	scheme     string
+	activation *ChangeItem
 }
 
 // Build selects optimizations, checks their applicability to the release,
@@ -107,10 +112,10 @@ func Build(all []catalog.Optimization, opts Options, release facts.Release, f *f
 		}
 		item.Status = StatusPending
 	}
-	scheme := p.targetScheme(f)
+	p.resolveScheme(f)
 	for _, item := range p.Items {
 		if item.Status == StatusPending {
-			item.resolve(scheme, f)
+			item.resolve(p.scheme, f)
 		}
 	}
 	return p
@@ -141,25 +146,81 @@ func Includes(pattern string, o catalog.Optimization) bool {
 	return MatchPattern(pattern, o.ID)
 }
 
-// targetScheme returns the power scheme that will be active after the plan is
-// applied: the scheme a pending power_scheme change activates when it is
-// installed, otherwise the active scheme. It returns "" when the power
-// configuration is unknown.
-func (p *Plan) targetScheme(f *facts.Facts) string {
+func (p *Plan) resolveScheme(f *facts.Facts) {
 	if f == nil || f.Power == nil {
-		return ""
+		return
 	}
+	p.scheme = f.Power.ActiveScheme
 	for _, item := range p.Items {
 		if item.Status != StatusPending {
 			continue
 		}
 		for _, c := range item.Changes {
 			if c.Change.Target.Kind == catalog.KindPowerScheme && f.Power.HasScheme(c.Change.Want.Data) {
-				return strings.ToLower(c.Change.Want.Data)
+				p.scheme, p.activation = strings.ToLower(c.Change.Want.Data), c
+				return
 			}
 		}
 	}
-	return f.Power.ActiveScheme
+}
+
+// SchemeActivation returns the pending change that activates another power
+// scheme, or nil. It must be applied after every other change, and only when
+// ActivationBlocked gives no reason against it.
+func (p *Plan) SchemeActivation() *ChangeItem {
+	if p.activation == nil || p.activation.Status != ChangePending {
+		return nil
+	}
+	return p.activation
+}
+
+// ActivationBlocked returns why the scheme of SchemeActivation must stay
+// inactive, or "": a selected sleep setting of that scheme is not in place, so
+// the guest could suspend during the build. results and after are the outcome
+// of the other changes.
+func (p *Plan) ActivationBlocked(results ApplyResults, after States) string {
+	for _, it := range p.Items {
+		for _, c := range it.Changes {
+			if !p.onTargetScheme(c) || c.Change.Target.Subgroup != catalog.SubgroupSleep {
+				continue
+			}
+			outcome := *c
+			if outcome.Status == ChangePending {
+				verifyChange(&outcome, results, after, ChangeApplied)
+			}
+			if outcome.Status == ChangeFailed || outcome.Status == ChangeSkipped {
+				return "not activated, because " + c.ID() + " could not be set and the guest could suspend"
+			}
+		}
+	}
+	return ""
+}
+
+func (p *Plan) onTargetScheme(c *ChangeItem) bool {
+	return c.Change.Target.Kind == catalog.KindPowerSetting && c.Change.Target.Scheme == p.scheme
+}
+
+func (p *Plan) failSettingsOfInactiveScheme() {
+	if p.activation == nil {
+		return
+	}
+	switch p.activation.Status {
+	case ChangePending, ChangeApplied, ChangeCompliant:
+		return
+	}
+	why := "the power scheme " + p.scheme + " is not active, so the setting has no effect"
+	for _, it := range p.Items {
+		for _, c := range it.Changes {
+			if !p.onTargetScheme(c) {
+				continue
+			}
+			switch c.Status {
+			case ChangePending, ChangeApplied, ChangeCompliant:
+				c.Status, c.Reason = ChangeFailed, why
+				it.Status, it.Reason = StatusFailed, why
+			}
+		}
+	}
 }
 
 // resolve fills in the power scheme of power settings, marks power scheme
@@ -260,6 +321,7 @@ func (p *Plan) Evaluate(states States) {
 			it.Status = StatusCompliant
 		}
 	}
+	p.failSettingsOfInactiveScheme()
 }
 
 // evaluateChange compares one change with its inspected state.
@@ -341,6 +403,7 @@ func (p *Plan) Verify(results ApplyResults, after States) {
 		}
 		it.Status = StatusApplied
 	}
+	p.failSettingsOfInactiveScheme()
 }
 
 // verifyChange sets c to success when the guest applied it and the state after
@@ -402,6 +465,7 @@ func (p *Plan) Reverify(current States, when string) {
 			}
 		}
 	}
+	p.failSettingsOfInactiveScheme()
 }
 
 // reverifyChange marks c as failed when current no longer holds the value the
@@ -430,15 +494,36 @@ func (p *Plan) Count(s Status) int {
 	return n
 }
 
-// RebootRequired reports whether an applied optimization needs a restart to
-// take full effect.
-func (p *Plan) RebootRequired() bool {
-	for _, it := range p.Items {
-		if it.Status == StatusApplied && it.Optimization.RebootRequired {
-			return true
+// NeedsRestartHistory reports whether a compliant optimization needs a restart
+// to take full effect. Only the journal tells whether that restart happened.
+func (p *Plan) NeedsRestartHistory() bool {
+	return slices.ContainsFunc(p.Items, func(it *Item) bool {
+		return it.Status == StatusCompliant && it.Optimization.RebootRequired
+	})
+}
+
+// MarkOutstandingRestarts finds the compliant optimizations that an earlier run
+// applied since the guest last started. bootTime is the current boot time.
+func (p *Plan) MarkOutstandingRestarts(j *Journal, bootTime string) {
+	outstanding := map[string]bool{}
+	for _, e := range j.Entries {
+		if e.BootTime != "" && e.BootTime == bootTime {
+			outstanding[strings.ToLower(e.ID)] = true
 		}
 	}
-	return false
+	for _, it := range p.Items {
+		if it.Status == StatusCompliant && it.Optimization.RebootRequired {
+			it.restartOutstanding = slices.ContainsFunc(it.Changes, func(c *ChangeItem) bool { return outstanding[strings.ToLower(c.ID())] })
+		}
+	}
+}
+
+// RebootRequired reports whether an optimization needs a restart to take full
+// effect: one applied in this run, or one that MarkOutstandingRestarts found.
+func (p *Plan) RebootRequired() bool {
+	return slices.ContainsFunc(p.Items, func(it *Item) bool {
+		return it.Optimization.RebootRequired && (it.Status == StatusApplied || it.restartOutstanding)
+	})
 }
 
 // matchAny returns the first pattern that matches id.

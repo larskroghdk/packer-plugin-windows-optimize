@@ -40,6 +40,7 @@ type OS struct {
 	ProductType      int    `json:"product_type"`
 	Architecture     string `json:"architecture"`
 	Is64BitProcess   bool   `json:"is_64bit_process"`
+	BootTime         string `json:"boot_time"`
 }
 
 // Session describes the account and token of the Packer WinRM session.

@@ -15,7 +15,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.2.0
+    Version : 1.3.0
 #>
 
 
@@ -99,6 +99,12 @@ Describe 'Invoke-WindowsOptimize.ps1' {
         @($facts.power.schemes) | Should -Contain $facts.power.active_scheme
         $facts.PSObject.Properties.Name | Should -Contain 'winrm'
         , $facts.errors | Should -BeOfType [object[]]
+    }
+    It 'Detect and Probe return the same boot time' {
+        $detected = ConvertFrom-EntryOutput -Bytes (Invoke-Entry -Action 'Detect').Bytes
+        $probed = ConvertFrom-EntryOutput -Bytes (Invoke-Entry -Action 'Probe').Bytes
+        $detected.os.boot_time | Should -Not -BeNullOrEmpty
+        $detected.os.boot_time | Should -Be $probed.boot_time
     }
     It 'Probe returns a boot time' {
         $result = Invoke-Entry -Action 'Probe'

@@ -11,7 +11,7 @@ All options are optional. Validation runs in `packer validate`, so a typo fails 
 | `dry_run` | bool | `false` | Detect, inspect and plan, then write the report. Nothing on the guest changes and no journal is written. |
 | `rollback` | bool | `false` | Restore every value recorded in the rollback journal, verify it, and remove restored entries. Cannot be combined with `profile`, `categories`, `include` or `exclude`. With `dry_run`, it shows what would be restored. |
 | `fail_on_error` | bool | `true` | Fail the build when an optimization fails to apply or verify, or a journal entry can't be restored. When `false`, those failures are warnings. A WinRM regression, an unsupported OS, or a failure to write the journal always fails the build. |
-| `reboot_if_required` | bool | `false` | Restart when an applied optimization needs it, wait for WinRM, reinstall the scripts, check WinRM, and verify every applied and compliant change again. Without it, the report says a restart is required. |
+| `reboot_if_required` | bool | `false` | Restart when an applied optimization needs it, wait for WinRM, check it, and verify every applied and compliant change again. Without it, the report says a restart is required. |
 | `restart_timeout` | duration | `30m` | How long to wait for WinRM after the restart. Minimum `1m`. |
 | `report_path` | string | `windows-optimize-report-<build name>.json` | Where the [report](report.md) is written on the machine running Packer. Missing directories are created. |
 
@@ -47,7 +47,7 @@ The report and the journal identify each change by its target:
 | Active power scheme | `power_scheme:active` | |
 | Hibernation | `hibernation` | |
 
-Power settings are written to the scheme that will be active after the run: High performance when `power.high_performance_scheme` is applied and that scheme is installed, the active scheme otherwise.
+Power settings are written to the scheme that will be active after the run: High performance when `power.high_performance_scheme` is selected and that scheme is installed, the active scheme otherwise. If High performance can't be activated, those settings are reported as failed.
 
 ## Typical combinations
 

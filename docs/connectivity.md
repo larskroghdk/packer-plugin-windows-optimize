@@ -37,11 +37,11 @@ After applying, the plugin starts a **new** WinRM command (`Probe`) and compares
 - unencrypted traffic is still allowed if it was before,
 - the session is still elevated.
 
-Any regression fails the build, regardless of `fail_on_error`. After a restart, the plugin waits for the boot time to change, reinstalls the scripts and runs the same check.
+Any regression fails the build, regardless of `fail_on_error`. After a restart, the plugin waits for the boot time to change and makes the same comparison with the first answer from the new boot.
 
 ## Restarts
 
-The plugin never restarts on its own. With `reboot_if_required = true` it restarts only when an applied optimization needs it, using `shutdown.exe /r /f /t 5` so the command returns before the connection drops, then probes until the boot time changes or `restart_timeout` expires, uploading the guest scripts again after each failed attempt. Otherwise the report says a restart is required, so you can place a `windows-restart` provisioner where your workflow needs it.
+The plugin never restarts on its own. With `reboot_if_required = true` it restarts only when an applied optimization needs it, including one from an earlier run when the guest hasn't restarted since, using `shutdown.exe /r /f /t 5` so the command returns before the connection drops, then probes until the boot time changes or `restart_timeout` expires, uploading the guest scripts again if the restart removed them. Otherwise the report says a restart is required, so you can place a `windows-restart` provisioner where your workflow needs it.
 
 ## Rollback
 
