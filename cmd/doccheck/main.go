@@ -21,9 +21,6 @@ import (
 	"strings"
 )
 
-// main checks the directories given as arguments, or the current directory,
-// and prints every problem. It exits with status 1 when there are problems
-// and 2 when a file cannot be read or parsed.
 func main() {
 	roots := os.Args[1:]
 	if len(roots) == 0 {
@@ -43,8 +40,6 @@ func main() {
 	}
 }
 
-// check walks roots and checks every Go file that is not a test or generated,
-// then reports each package that has no package comment in any of its files.
 func check(roots []string) ([]string, error) {
 	fset := token.NewFileSet()
 	var problems []string
@@ -95,8 +90,6 @@ func check(roots []string) ([]string, error) {
 	return problems, nil
 }
 
-// checkFile reports the exported types, functions and methods of file without a
-// doc comment that starts with their name.
 func checkFile(fset *token.FileSet, file *ast.File) []string {
 	var problems []string
 	check := func(pos token.Pos, name string, doc *ast.CommentGroup) {
@@ -128,8 +121,6 @@ func checkFile(fset *token.FileSet, file *ast.File) []string {
 	return problems
 }
 
-// exportedReceiver reports whether d is a function or a method of an exported
-// type.
 func exportedReceiver(d *ast.FuncDecl) bool {
 	if d.Recv == nil {
 		return true

@@ -68,18 +68,6 @@ foreach ($part in 'NativeCommand', 'Registry', 'Services', 'ScheduledTasks', 'Po
 }
 
 function Write-WOLog {
-    <#
-    .SYNOPSIS
-        Writes a progress line to standard output.
-
-    .DESCRIPTION
-        Writes the message straight to the console output stream so that Packer shows it in
-        the build log. It bypasses the PowerShell pipeline, so the line never ends up in a
-        function's return value.
-
-    .PARAMETER Message
-        The line to write.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -89,24 +77,6 @@ function Write-WOLog {
 }
 
 function Read-WOInput {
-    <#
-    .SYNOPSIS
-        Reads the JSON request that the plugin uploaded for the current action.
-
-    .DESCRIPTION
-        Parses the file as UTF-8 JSON. A JSON array is written to the pipeline one element
-        at a time, so wrapping the call in @() gives the same result in Windows PowerShell 5.1
-        and PowerShell 7.
-
-    .PARAMETER Path
-        The request file, the script's -InputPath. Empty when the plugin did not send one.
-
-    .EXAMPLE
-        $items = @(Read-WOInput -Path $InputPath)
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject
-    #>
     [CmdletBinding()]
     param(
         [Parameter()]
@@ -121,23 +91,6 @@ function Read-WOInput {
 }
 
 function Write-WOResult {
-    <#
-    .SYNOPSIS
-        Writes the action result to the output file as JSON.
-
-    .DESCRIPTION
-        Serializes the result to compact JSON and writes it as UTF-8 without a byte order
-        mark. The plugin downloads and decodes this file.
-
-    .PARAMETER Path
-        The result file, the script's -OutputPath.
-
-    .PARAMETER Result
-        The object to serialize. Property names are the JSON field names the Go side decodes.
-
-    .EXAMPLE
-        Write-WOResult -Path $OutputPath -Result ([PSCustomObject]@{ path = $path })
-    #>
     [CmdletBinding()]
     param (
         [Parameter(Mandatory)]
@@ -150,23 +103,6 @@ function Write-WOResult {
 }
 
 function Get-WOTargetState {
-    <#
-    .SYNOPSIS
-        Reads the current value of one target.
-
-    .DESCRIPTION
-        Dispatches on the target kind to the matching part. The result always has present,
-        type and data, the shape the plugin compares with the wanted value.
-
-    .PARAMETER Root
-        The open root key, normally from Get-WORegistryRoot.
-
-    .PARAMETER Target
-        The target as sent by the plugin.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with present, type and data.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -204,23 +140,6 @@ function Get-WOTargetState {
 }
 
 function Set-WOTargetState {
-    <#
-    .SYNOPSIS
-        Sets one target to the wanted value.
-
-    .DESCRIPTION
-        Dispatches on the target kind to the matching part. A registry value whose wanted
-        state is absent is deleted. Every other kind is set to the wanted data.
-
-    .PARAMETER Root
-        The open root key, normally from Get-WORegistryRoot.
-
-    .PARAMETER Target
-        The target as sent by the plugin.
-
-    .PARAMETER Want
-        The wanted value, with present, type and data.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -272,20 +191,6 @@ function Set-WOTargetState {
 }
 
 function Invoke-WOInspect {
-    <#
-    .SYNOPSIS
-        Reads the current value of each requested target.
-
-    .DESCRIPTION
-        Returns one state object per item, in input order. A failure on one target is
-        reported in its error field and never stops the others.
-
-    .PARAMETER Items
-        The requests, each with an id and a target.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with id, present, type, data and error.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -317,23 +222,6 @@ function Invoke-WOInspect {
 }
 
 function Invoke-WOApply {
-    <#
-    .SYNOPSIS
-        Sets each requested target to its wanted value.
-
-    .DESCRIPTION
-        Applies the items one at a time, in input order, and returns one result per item. A
-        failure on one item does not stop the rest. When a power setting of the active scheme
-        was written, the active scheme is activated again so the new index takes effect; if
-        that fails, those power settings are reported as failed.
-
-    .PARAMETER Items
-        The requests, each with an id, a target and the wanted value, already cleared by the
-        plugin's protection rules.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with id, ok and error.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]

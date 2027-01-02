@@ -121,7 +121,6 @@ func Build(all []catalog.Optimization, opts Options, release facts.Release, f *f
 	return p
 }
 
-// selection decides whether opts select o.
 func selection(o catalog.Optimization, opts Options) string {
 	for _, pattern := range opts.Include {
 		if Includes(pattern, o) {
@@ -223,10 +222,6 @@ func (p *Plan) failSettingsOfInactiveScheme() {
 	}
 }
 
-// resolve fills in the power scheme of power settings, marks power scheme
-// changes whose scheme is not installed as not applicable, and skips the whole
-// item when a protection rule objects to any of its changes. An optimization is
-// applied completely or not at all.
 func (it *Item) resolve(scheme string, f *facts.Facts) {
 	for _, c := range it.Changes {
 		t := &c.Change.Target
@@ -257,14 +252,11 @@ func (it *Item) resolve(scheme string, f *facts.Facts) {
 	}
 }
 
-// skip marks the item and every change in it as skipped.
 func (it *Item) skip(why string) {
 	it.Status, it.Reason = StatusSkipped, why
 	it.setChanges(ChangeSkipped, "the optimization was skipped")
 }
 
-// skipPendingChanges marks the changes that will not be applied because
-// another change of the optimization stopped it.
 func (it *Item) skipPendingChanges() {
 	for _, c := range it.Changes {
 		if c.Status == ChangePending {
@@ -273,14 +265,12 @@ func (it *Item) skipPendingChanges() {
 	}
 }
 
-// setChanges sets the status and reason of every change in the item.
 func (it *Item) setChanges(s ChangeStatus, why string) {
 	for _, c := range it.Changes {
 		c.Status, c.Reason = s, why
 	}
 }
 
-// countChanges returns the number of changes in the item with status s.
 func (it *Item) countChanges(s ChangeStatus) int {
 	n := 0
 	for _, c := range it.Changes {
@@ -324,7 +314,6 @@ func (p *Plan) Evaluate(states States) {
 	p.failSettingsOfInactiveScheme()
 }
 
-// evaluateChange compares one change with its inspected state.
 func evaluateChange(c *ChangeItem, states States) {
 	st, ok := states.Get(c.ID())
 	if !ok {
@@ -351,7 +340,6 @@ func evaluateChange(c *ChangeItem, states States) {
 	}
 }
 
-// firstReason returns the reason of the first change with status s.
 func firstReason(changes []*ChangeItem, s ChangeStatus) string {
 	for _, c := range changes {
 		if c.Status == s {
@@ -406,8 +394,6 @@ func (p *Plan) Verify(results ApplyResults, after States) {
 	p.failSettingsOfInactiveScheme()
 }
 
-// verifyChange sets c to success when the guest applied it and the state after
-// matches, and to failed otherwise.
 func verifyChange(c *ChangeItem, results ApplyResults, after States, success ChangeStatus) {
 	res, ok := results.Get(c.ID())
 	st, inspected := after.Get(c.ID())
@@ -468,8 +454,6 @@ func (p *Plan) Reverify(current States, when string) {
 	p.failSettingsOfInactiveScheme()
 }
 
-// reverifyChange marks c as failed when current no longer holds the value the
-// change wants.
 func reverifyChange(c *ChangeItem, current States, when string) {
 	st, ok := current.Get(c.ID())
 	switch {
@@ -526,7 +510,6 @@ func (p *Plan) RebootRequired() bool {
 	})
 }
 
-// matchAny returns the first pattern that matches id.
 func matchAny(patterns []string, id string) (string, bool) {
 	for _, p := range patterns {
 		if MatchPattern(p, id) {

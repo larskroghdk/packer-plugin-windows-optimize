@@ -32,8 +32,6 @@ const (
 	connectivityCheck = "new WinRM command "
 )
 
-// errUnknownWinRM stops a run before it changes anything, because the WinRM
-// check after the change would have nothing to compare with.
 var errUnknownWinRM = errors.New("the WinRM configuration could not be read, so a change that breaks the connection would go unnoticed; no changes were made")
 
 // Provisioner is the windows-optimize provisioner registered with Packer.
@@ -98,8 +96,6 @@ func (p *Provisioner) Provision(ctx context.Context, ui packer.Ui, comm packer.C
 	return runErr
 }
 
-// writeReport writes the report as JSON to path, creating missing
-// directories.
 func writeReport(path string, result *report.Report) error {
 	data, err := result.JSON()
 	if err != nil {
@@ -140,14 +136,12 @@ type applyRequest struct {
 	Want   catalog.Value  `json:"want"`
 }
 
-// warn records a warning for the report and shows it in the Packer UI.
 func (r *run) warn(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
 	r.warnings = append(r.warnings, msg)
 	r.ui.Error("Warning: " + msg)
 }
 
-// mode returns the report mode of the run.
 func (r *run) mode() string {
 	switch {
 	case r.cfg.Rollback && r.cfg.DryRun:
@@ -183,9 +177,6 @@ func (r *run) report(runErr error) *report.Report {
 	})
 }
 
-// optimize runs the optimization steps in order: upload, detect, plan,
-// inspect, record the rollback journal, apply, verify, check WinRM, and
-// optionally restart and re-verify. In dry-run mode it stops after inspection.
 func (r *run) optimize(ctx context.Context) error {
 	if err := r.prepareGuest(ctx); err != nil {
 		return err
@@ -243,11 +234,6 @@ func (r *run) optimize(ctx context.Context) error {
 	return nil
 }
 
-// rollback restores every target in the rollback journal to its original
-// value, verifies it, and keeps only the entries that could not be restored.
-// The journal is reduced last, after the WinRM check and the restart, so a
-// rollback that fails on the way can be run again. In dry-run mode it stops
-// after inspection.
 func (r *run) rollback(ctx context.Context) error {
 	if err := r.prepareGuest(ctx); err != nil {
 		return err
@@ -296,7 +282,6 @@ func (r *run) rollback(ctx context.Context) error {
 			}
 		}
 	}
-	// Last on purpose: a rollback that failed above still has every original and can be run again.
 	if err := r.writeJournal(ctx, r.rollbackPlan.Remaining(journal)); err != nil {
 		return err
 	}
@@ -306,16 +291,12 @@ func (r *run) rollback(ctx context.Context) error {
 	return nil
 }
 
-// warnUnknownWinRM warns in a dry run that the real run would stop with
-// errUnknownWinRM.
 func (r *run) warnUnknownWinRM() {
 	if r.facts.WinRM == nil {
 		r.warn("the WinRM configuration could not be read; a run without dry_run would stop here")
 	}
 }
 
-// failure returns an error built from format, or records it as a warning and
-// returns nil when fail_on_error is false.
 func (r *run) failure(format string, args ...any) error {
 	msg := fmt.Sprintf(format, args...)
 	if r.cfg.failOnError() {
@@ -325,8 +306,6 @@ func (r *run) failure(format string, args ...any) error {
 	return nil
 }
 
-// prepareGuest uploads the scripts, detects the guest and classifies the
-// release.
 func (r *run) prepareGuest(ctx context.Context) error {
 	r.ui.Say("Uploading the windows-optimize guest scripts...")
 	if err := r.remote.install(ctx); err != nil {
@@ -363,7 +342,6 @@ func (r *run) prepareGuest(ctx context.Context) error {
 	return nil
 }
 
-// inspect runs the Inspect action for the targets of changes.
 func (r *run) inspect(ctx context.Context, changes []*plan.ChangeItem) (plan.States, error) {
 	req := make([]targetRequest, len(changes))
 	for i, c := range changes {
@@ -379,7 +357,6 @@ func (r *run) inspect(ctx context.Context, changes []*plan.ChangeItem) (plan.Sta
 	return plan.ParseStates(data)
 }
 
-// applyAndInspect applies changes and re-inspects their targets.
 func (r *run) applyAndInspect(ctx context.Context, changes []*plan.ChangeItem) (plan.ApplyResults, plan.States, error) {
 	req := make([]applyRequest, len(changes))
 	for i, c := range changes {
@@ -442,7 +419,6 @@ func (r *run) recordJournal(ctx context.Context, journal *plan.Journal, pending 
 	return nil
 }
 
-// readJournal runs the ReadJournal action and decodes the journal.
 func (r *run) readJournal(ctx context.Context) (*plan.Journal, error) {
 	data, err := r.remote.action(ctx, "ReadJournal", nil)
 	if err != nil {
@@ -464,8 +440,6 @@ func (r *run) readJournal(ctx context.Context) (*plan.Journal, error) {
 	return journal, nil
 }
 
-// writeJournal uploads journal and makes it the guest's rollback journal. An
-// empty journal removes the file.
 func (r *run) writeJournal(ctx context.Context, journal *plan.Journal) error {
 	req := struct {
 		Source string `json:"source"`
@@ -484,9 +458,6 @@ func (r *run) writeJournal(ctx context.Context, journal *plan.Journal) error {
 	return nil
 }
 
-// checkConnectivity runs a new WinRM command and compares the WinRM
-// configuration with the one found by Detect, recording the outcome as a
-// report check. when describes the moment, for example "after restart".
 func (r *run) checkConnectivity(ctx context.Context, when string) error {
 	probe, err := r.probe(ctx)
 	if err != nil {
@@ -507,7 +478,6 @@ func (r *run) compareWinRM(when string, probe *facts.Probe) error {
 	return nil
 }
 
-// probe runs the Probe action.
 func (r *run) probe(ctx context.Context) (*facts.Probe, error) {
 	data, err := r.remote.action(ctx, "Probe", nil)
 	if err != nil {
@@ -516,7 +486,6 @@ func (r *run) probe(ctx context.Context) (*facts.Probe, error) {
 	return facts.ParseProbe(data)
 }
 
-// addCheck records a connectivity check for the report.
 func (r *run) addCheck(name string, passed bool, details string) {
 	r.checks = append(r.checks, report.Check{Name: name, At: time.Now().UTC(), Passed: passed, Details: details})
 }

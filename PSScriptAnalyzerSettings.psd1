@@ -1,11 +1,21 @@
 @{
     Severity     = @('Error', 'Warning', 'Information')
     ExcludeRules = @(
-        # The guest functions that change state run unattended and only change what the plugin has already cleared.
         'PSUseShouldProcessForStateChangingFunctions'
     )
-    # PSUseCorrectCasing is left out because it makes the analyzer crash now and then. VS Code corrects casing on save.
     Rules        = @{
+        PSUseCompatibleSyntax                     = @{
+            Enable         = $true
+            TargetVersions = @('5.1')
+        }
+        PSUseCompatibleCommands                   = @{
+            Enable         = $true
+            TargetProfiles = @(
+                'win-8_x64_10.0.14393.0_5.1.14393.2791_x64_4.0.30319.42000_framework'
+                'win-8_x64_10.0.17763.0_5.1.17763.316_x64_4.0.30319.42000_framework'
+            )
+            IgnoreCommands = @('BeforeAll', 'Describe', 'Invoke-Pester', 'It', 'Mock', 'New-PesterConfiguration', 'Should')
+        }
         PSPlaceOpenBrace                          = @{
             Enable             = $true
             OnSameLine         = $true
@@ -45,7 +55,6 @@
         PSAvoidUsingDoubleQuotesForConstantString = @{ Enable = $true }
         PSAvoidUsingPositionalParameters          = @{
             Enable           = $true
-            # Test helpers that pass their arguments on to git or a script.
             CommandAllowList = @('Invoke-Git', 'Invoke-Script')
         }
     }

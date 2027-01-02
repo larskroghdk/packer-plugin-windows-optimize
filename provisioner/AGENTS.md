@@ -20,4 +20,6 @@ Packer-facing layer: config decoding and validation, run orchestration (`optimiz
 - After a restart the working directory under `C:\Windows\Temp` may be gone. `probeNewBoot` uploads the scripts again when a probe exits with an error, so a probe that succeeds proves that they are there. A new post-restart step must come after that.
 - `restartCommand` uses `/t 5` so the command returns before the connection drops. Don't change it to `/t 0`.
 - The report is written even when the run fails. A report-write error is returned only when the run itself succeeded.
+- Packer's communicator can block on a dead connection without observing the context, so every guest call goes through `await`. The guest may still finish an abandoned call. That is safe, because uploads are repeatable, every action has its own result file, and the journal is written before any change.
+- `privateDirectoryScript` creates the directory and its ACL in one call and refuses a directory that someone else owns, so a standard user can't create it in advance and tamper with the scripts. It writes only the access rules, which needs no `SeSecurityPrivilege`.
 - The fake guest runs real `RemoteCmd`s. It must call `cmd.SetExited` from a goroutine, or `RunWithUi` blocks.

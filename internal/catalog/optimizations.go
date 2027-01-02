@@ -486,7 +486,6 @@ func All() []Optimization {
 	return out
 }
 
-// registryDWORD returns a change that sets a REG_DWORD below HKLM.
 func registryDWORD(path, name string, data uint32) Change {
 	return Change{
 		Target: Target{Kind: KindRegistry, Path: path, Name: name},
@@ -494,17 +493,14 @@ func registryDWORD(path, name string, data uint32) Change {
 	}
 }
 
-// serviceStart returns a change that sets a service's start type.
 func serviceStart(name, start string) Change {
 	return Change{Target: Target{Kind: KindService, Name: name}, Want: Value{Present: true, Data: start}}
 }
 
-// taskState returns a change that enables or disables a scheduled task.
 func taskState(path, name, state string) Change {
 	return Change{Target: Target{Kind: KindScheduledTask, Path: path, Name: name}, Want: Value{Present: true, Data: state}}
 }
 
-// powerIndex returns the AC and DC changes that set a power setting to value.
 func powerIndex(subgroup, setting string, value uint32) []Change {
 	data := strconv.FormatUint(uint64(value), 10)
 	var out []Change
@@ -517,7 +513,6 @@ func powerIndex(subgroup, setting string, value uint32) []Change {
 	return out
 }
 
-// concat joins change lists.
 func concat(lists ...[]Change) []Change {
 	var out []Change
 	for _, l := range lists {

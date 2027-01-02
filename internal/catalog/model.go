@@ -128,7 +128,6 @@ const (
 	CategoryDiagnostics    Category = "diagnostics"
 )
 
-// Categories lists every category in documentation order.
 var Categories = []Category{
 	CategoryPower, CategoryServices, CategoryScheduledTasks, CategoryTelemetry,
 	CategoryUserExperience, CategoryStorage, CategoryWindowsUpdate, CategoryDiagnostics,
@@ -156,7 +155,6 @@ const (
 	ProfileCustom      Profile = "custom"
 )
 
-// rank orders the cumulative profiles. ProfileNone and ProfileCustom rank 0.
 func (p Profile) rank() int {
 	switch p {
 	case ProfileRecommended:
@@ -202,7 +200,6 @@ func (a Applicability) Check(r facts.Release) (bool, string) {
 	return true, ""
 }
 
-// joinInstallations returns the installation types as a comma-separated list.
 func joinInstallations(in []facts.Installation) string {
 	out := make([]string, len(in))
 	for i, v := range in {

@@ -4,7 +4,7 @@ Bug reports, catalog proposals and protection rules are welcome. Open an issue b
 
 ## Setup
 
-You need Go 1.21 or later, which downloads the version in `go.mod`, plus Packer, `pwsh` with PSScriptAnalyzer 1.24.0, and Windows PowerShell 5.1 with Pester 5 or 6. `make fmt` formats the Go, PowerShell and HCL files.
+You need Go 1.21 or later, which downloads the version in `go.mod`, plus Packer, `pwsh` with PSScriptAnalyzer, and Windows PowerShell 5.1 with Pester 5 or 6. [build.yml](.github/workflows/build.yml) has the versions that CI uses. `make fmt` formats the Go, PowerShell and HCL files.
 
 `make` isn't on the default Git Bash PATH on Windows. Without it, run `sh scripts/check.sh` instead of `make check`, and the recipe lines from the [Makefile](Makefile) for the other targets.
 

@@ -36,6 +36,8 @@ Each optimization declares:
 - an optional **build range**, for example `ux.news_and_interests` only on Windows 10 2004 through 22H2 (builds 19041–19045), and `ux.widgets` from Windows 11 (22000),
 - optional **editions**, for policies Windows only honors on some editions. `ux.consumer_features` and `ux.windows_tips` apply only to Enterprise, Enterprise multi-session, Education, IoT Enterprise and their N variants, because Windows Pro ignores them.
 
+Windows Home is accepted as a client, but Microsoft doesn't list it as supported for several of the policies. The plugin sets and verifies the registry value there, which doesn't prove that Windows honors it. Use the edition rules above or `exclude` if you build Home images.
+
 An optimization that doesn't apply is reported as `unsupported` with the reason, and its targets are never inspected or changed. An optimization whose targets don't exist on the system (a service or task that isn't installed) is also `unsupported`, so the same profile works on every installation type.
 
 The full matrix is in [catalog.md](catalog.md#os-compatibility-matrix), generated from the same rules the plugin uses.

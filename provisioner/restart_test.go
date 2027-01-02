@@ -14,7 +14,6 @@ import (
 	"github.com/larskroghdk/packer-plugin-windows-optimize/guest"
 )
 
-// restartConfig selects one optimization that needs a restart.
 func restartConfig(timeout string) map[string]any {
 	return map[string]any{
 		"profile":            "custom",
@@ -24,8 +23,6 @@ func restartConfig(timeout string) map[string]any {
 	}
 }
 
-// afterRestart returns an intercept function that calls probe for every Probe
-// action sent after the restart command.
 func afterRestart(probe func(ctx context.Context) error) func(context.Context, string) error {
 	restarted := false
 	return func(ctx context.Context, command string) error {
@@ -39,8 +36,6 @@ func afterRestart(probe func(ctx context.Context) error) func(context.Context, s
 	}
 }
 
-// TestRestartWaitsForNewBoot checks that lost connections and answers from the
-// system that is still shutting down don't count as a restart.
 func TestRestartWaitsForNewBoot(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newFakeGuest(t)
@@ -80,8 +75,6 @@ func TestRestartReinstallsMissingScripts(t *testing.T) {
 	})
 }
 
-// TestRestartTimeout checks that restart_timeout bounds the wait, also when a
-// probe never returns.
 func TestRestartTimeout(t *testing.T) {
 	tests := map[string]struct {
 		probe func(context.Context) error
@@ -124,7 +117,6 @@ func TestRestartTimeout(t *testing.T) {
 	}
 }
 
-// TestRestartCancelled checks that cancelling the build ends the wait.
 func TestRestartCancelled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := newFakeGuest(t)
@@ -137,8 +129,6 @@ func TestRestartCancelled(t *testing.T) {
 	})
 }
 
-// hungTransfers is a guest whose file transfers block until release is closed
-// and, like Packer's communicator, can't be cancelled.
 type hungTransfers struct {
 	*fakeGuest
 	release chan struct{}
@@ -154,8 +144,6 @@ func (h hungTransfers) Download(string, io.Writer) error {
 	return nil
 }
 
-// TestHungGuestCallsEndWithContext checks that a deadline ends guest calls that
-// don't observe it.
 func TestHungGuestCallsEndWithContext(t *testing.T) {
 	calls := map[string]func(context.Context, *remote) error{
 		"command":  func(ctx context.Context, r *remote) error { return r.exec(ctx, "hang") },

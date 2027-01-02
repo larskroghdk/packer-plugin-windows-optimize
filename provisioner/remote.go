@@ -46,23 +46,16 @@ type remote struct {
 	seq  int
 }
 
-// newRemote prepares guest access for one run. The working directory below
-// C:\Windows\Temp is unique to runID.
 func newRemote(comm packer.Communicator, ui packer.Ui, runID string) *remote {
 	return &remote{comm: comm, ui: ui, dir: `C:\Windows\Temp\packer-windows-optimize-` + runID}
 }
 
-// path returns the guest path of name in the working directory.
 func (r *remote) path(name string) string { return r.dir + `\` + name }
 
-// powershellCommand returns a non-interactive Windows PowerShell command line
-// with args appended.
 func powershellCommand(args string) string {
 	return `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass ` + args
 }
 
-// install creates the private working directory and uploads every guest
-// script.
 func (r *remote) install(ctx context.Context) error {
 	create := powershellCommand(`-Command "` + privateDirectoryScript(r.dir) + `"`)
 	if err := r.exec(ctx, create); err != nil {
@@ -85,19 +78,10 @@ func (r *remote) install(ctx context.Context) error {
 	return nil
 }
 
-// privateDirectoryScript returns PowerShell that creates dir with an ACL
-// granting access only to SYSTEM and Administrators. The directory and its ACL
-// are created in one call, and an existing directory is accepted only when
-// SYSTEM, Administrators or the current user owns it. A non-administrator
-// cannot give a directory those owners, so one created in advance to tamper
-// with the uploaded scripts is rejected. The ACL is then reapplied. Only the
-// access rules are written, which needs no SeSecurityPrivilege.
 func privateDirectoryScript(dir string) string {
 	return fmt.Sprintf(`$ErrorActionPreference = 'Stop'; $d = '%s'; $acl = New-Object System.Security.AccessControl.DirectorySecurity; $acl.SetAccessRuleProtection($true, $false); foreach ($id in 'S-1-5-18', 'S-1-5-32-544') { $rule = New-Object System.Security.AccessControl.FileSystemAccessRule(([System.Security.Principal.SecurityIdentifier]$id), 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'); $acl.AddAccessRule($rule) }; $null = [IO.Directory]::CreateDirectory($d, $acl); $owner = (Get-Acl -LiteralPath $d).GetOwner([System.Security.Principal.SecurityIdentifier]).Value; if ($owner -notin 'S-1-5-18', 'S-1-5-32-544', [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { throw ('Guest working directory ' + $d + ' is owned by ' + $owner) }; (New-Object System.IO.DirectoryInfo($d)).SetAccessControl($acl)`, strings.ReplaceAll(dir, "'", "''"))
 }
 
-// cleanup removes the working directory and everything in it. A directory that
-// was never created is not an error.
 func (r *remote) cleanup(ctx context.Context) error {
 	cmd := powershellCommand(fmt.Sprintf(`-Command "$ErrorActionPreference = 'Stop'; $d = '%s'; if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }"`, r.dir))
 	return r.exec(ctx, cmd)
@@ -126,13 +110,6 @@ func guestError(stderr string) string {
 	return ""
 }
 
-// await runs call and stops waiting for it when ctx ends. Packer's communicator
-// can block on a dead connection without observing ctx, so without this a hung
-// call would outlast restart_timeout and a cancelled build.
-//
-// The guest may still finish an abandoned call, because Packer can't stop it.
-// That is safe: repeated uploads write the same scripts, every action has its
-// own result file, and original values are in the journal before any change.
 func await(ctx context.Context, call func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -147,9 +124,6 @@ func await(ctx context.Context, call func() error) error {
 	}
 }
 
-// action runs one guest action. input, when not nil, is uploaded as JSON and
-// passed as -InputPath. Each call uses new numbered file names, so results of
-// earlier actions are kept for troubleshooting until cleanup.
 func (r *remote) action(ctx context.Context, name string, input any) ([]byte, error) {
 	r.seq++
 	prefix := fmt.Sprintf("%02d-%s", r.seq, strings.ToLower(name))
@@ -172,7 +146,6 @@ func (r *remote) action(ctx context.Context, name string, input any) ([]byte, er
 	return bytes.TrimPrefix(out.Bytes(), []byte("\xef\xbb\xbf")), nil
 }
 
-// upload writes v as JSON to name in the working directory.
 func (r *remote) upload(ctx context.Context, name string, v any) (string, error) {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -184,7 +157,6 @@ func (r *remote) upload(ctx context.Context, name string, v any) (string, error)
 	return r.path(name), nil
 }
 
-// uploadFile writes data to name in the working directory.
 func (r *remote) uploadFile(ctx context.Context, name string, data []byte) error {
 	return await(ctx, func() error { return r.comm.Upload(r.path(name), bytes.NewReader(data), nil) })
 }

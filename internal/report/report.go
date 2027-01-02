@@ -197,8 +197,6 @@ func Build(in Input) *Report {
 	return r
 }
 
-// nonNil returns s, or an empty slice when s is nil, so the JSON has [] rather
-// than null.
 func nonNil[T any](s []T) []T {
 	if s == nil {
 		return []T{}
@@ -206,7 +204,6 @@ func nonNil[T any](s []T) []T {
 	return s
 }
 
-// system converts the guest facts and release to the report's system section.
 func system(f *facts.Facts, rel *facts.Release) System {
 	s := System{
 		ProductName:     f.OS.ProductName,
@@ -226,7 +223,6 @@ func system(f *facts.Facts, rel *facts.Release) System {
 	return s
 }
 
-// optimization converts a plan item to its report entry.
 func optimization(it *plan.Item) Optimization {
 	o := it.Optimization
 	out := Optimization{
@@ -250,8 +246,6 @@ func optimization(it *plan.Item) Optimization {
 	return out
 }
 
-// change converts a change item to its report entry. withOptimization adds the
-// optimization ID, which the rollback section needs because it is flat.
 func change(c *plan.ChangeItem, withOptimization bool) Change {
 	out := Change{
 		ID:       c.ID(),
@@ -323,9 +317,6 @@ func (r *Report) SummaryLines() []string {
 	return lines
 }
 
-// describe returns the release, edition, installation type and build as one
-// line, without the parts that are unknown because detection failed or the
-// release is not supported.
 func (s System) describe() string {
 	if s.ProductName == "" && s.Release == "" {
 		return "not detected"
@@ -343,8 +334,6 @@ func (s System) describe() string {
 	return fmt.Sprintf("%s (%s)", name, strings.Join(append(details, "build "+s.Version), ", "))
 }
 
-// describe returns the reason shown for an optimization in the summary, or its
-// name when there is no reason.
 func describe(o Optimization) string {
 	if o.Reason != "" {
 		return o.Reason

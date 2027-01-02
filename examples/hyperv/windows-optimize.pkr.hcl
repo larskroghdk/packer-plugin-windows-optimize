@@ -41,6 +41,18 @@ variable "winrm_password" {
   sensitive = true
 }
 
+variable "use_ssl" {
+  type        = bool
+  default     = true
+  description = "Connect over HTTPS. Set to false for a listener on port 5985."
+}
+
+variable "insecure" {
+  type        = bool
+  default     = false
+  description = "Accept a certificate that can't be verified, such as a self-signed one."
+}
+
 variable "profile" {
   type    = string
   default = "recommended"
@@ -65,7 +77,8 @@ source "hyperv-vmcx" "windows" {
   winrm_username = var.winrm_username
   winrm_password = var.winrm_password
   winrm_use_ntlm = true
-  winrm_insecure = true
+  winrm_use_ssl  = var.use_ssl
+  winrm_insecure = var.insecure
   winrm_timeout  = "30m"
 
   shutdown_command = "C:\\Windows\\System32\\Sysprep\\sysprep.exe /generalize /oobe /shutdown /quiet /mode:vm"

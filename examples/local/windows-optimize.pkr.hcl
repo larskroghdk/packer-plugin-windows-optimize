@@ -13,8 +13,15 @@ variable "password" {
 }
 
 variable "use_ssl" {
-  type    = bool
-  default = false
+  type        = bool
+  default     = true
+  description = "Connect over HTTPS. Set to false for a listener on port 5985."
+}
+
+variable "insecure" {
+  type        = bool
+  default     = false
+  description = "Accept a certificate that can't be verified, such as a self-signed one."
 }
 
 variable "profile" {
@@ -43,7 +50,7 @@ source "null" "windows" {
   winrm_username = var.username
   winrm_password = var.password
   winrm_use_ssl  = var.use_ssl
-  winrm_insecure = true
+  winrm_insecure = var.insecure
   winrm_use_ntlm = true
   winrm_timeout  = "5m"
 }
