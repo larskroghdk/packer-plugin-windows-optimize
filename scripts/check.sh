@@ -51,6 +51,7 @@ guest_test() {
         $c = New-PesterConfiguration
         $c.Run.Path = "'"$1"'"
         $c.Run.Exit = $true
+        $c.TestRegistry.Enabled = $false
         Invoke-Pester -Configuration $c'
 }
 
@@ -61,6 +62,7 @@ agent_tooling() {
         $c = New-PesterConfiguration
         $c.Run.Path = "test/ai"
         $c.Run.Exit = $true
+        $c.TestRegistry.Enabled = $false
         Invoke-Pester -Configuration $c'
 }
 
