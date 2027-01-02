@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -702,5 +703,56 @@ func TestProvisionFailsSettingsOfInactiveScheme(t *testing.T) {
 	clear(g.ignoreApply)
 	if _, err := provision(t, g, cfg); err != nil || g.facts.Power.ActiveScheme != catalog.SchemeHighPerformance {
 		t.Errorf("retry: error %v, active scheme %s", err, g.facts.Power.ActiveScheme)
+	}
+}
+
+func TestUnusableJournalStopsRun(t *testing.T) {
+	journals := map[string]string{
+		"not JSON":       "{",
+		"future version": `{"schema_version": 99, "entries": []}`,
+	}
+	for name, journal := range journals {
+		for _, rollback := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, rollback %v", name, rollback), func(t *testing.T) {
+				g := newFakeGuest(t)
+				g.journal = []byte(journal)
+				r, err := provision(t, g, map[string]any{"rollback": rollback})
+				if err == nil || !strings.Contains(err.Error(), "rollback journal") {
+					t.Fatalf("error %v", err)
+				}
+				if g.count("Apply") != 0 || string(g.journal) != journal || r.Error == "" {
+					t.Errorf("%d applies, journal %s, report error %q", g.count("Apply"), g.journal, r.Error)
+				}
+			})
+		}
+	}
+}
+
+func TestRollbackAfterLostConnection(t *testing.T) {
+	g := newFakeGuest(t)
+	g.intercept = func(_ context.Context, command string) error {
+		if strings.Contains(command, "-Action Inspect") && g.count("Apply") > 0 {
+			return errors.New("connection reset")
+		}
+		return nil
+	}
+	if _, err := provision(t, g, map[string]any{"profile": "vdi"}); err == nil || g.count("Apply") == 0 {
+		t.Fatalf("error %v after %d applies", err, g.count("Apply"))
+	}
+	g.intercept = nil
+	j, err := plan.ParseJournal(g.journal)
+	if err != nil || len(j.Entries) == 0 {
+		t.Fatalf("journal %s: %v", g.journal, err)
+	}
+	if _, err := provision(t, g, map[string]any{"rollback": true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range j.Entries {
+		if got := g.value(e.Target); got != e.Original {
+			t.Errorf("%s is %+v, want %+v", e.ID, got, e.Original)
+		}
+	}
+	if len(g.journal) != 0 {
+		t.Errorf("journal after rollback: %s", g.journal)
 	}
 }

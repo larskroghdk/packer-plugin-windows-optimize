@@ -7,15 +7,16 @@
 .DESCRIPTION
     Runs the read-only actions and WriteJournal in a child process, as the plugin does, and
     checks the JSON contract, the exit codes and the UTF-8 encoding without a byte order
-    mark. WriteJournal runs with ProgramData redirected to the test drive. Apply changes the
-    machine and is covered by the Go tests against a fake guest and by the live tests.
+    mark. WriteJournal runs with ProgramData redirected to the test drive. Apply runs only
+    with requests that change nothing: a value that is already absent, and wanted values that
+    are rejected before anything is written.
 
 .EXAMPLE
     Invoke-Pester -Path .\test\pester\Invoke-WindowsOptimize.Tests.ps1
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.3.0
+    Version : 1.4.0
 #>
 
 
@@ -105,6 +106,22 @@ Describe 'Invoke-WindowsOptimize.ps1' {
         $probed = ConvertFrom-EntryOutput -Bytes (Invoke-Entry -Action 'Probe').Bytes
         $detected.os.boot_time | Should -Not -BeNullOrEmpty
         $detected.os.boot_time | Should -Be $probed.boot_time
+    }
+    It 'Apply returns one result per target and exits 0 when targets fail' {
+        $request = ConvertTo-Json -Depth 4 -InputObject @(
+            @{ id = 'absent'; target = @{ kind = 'registry'; path = 'SOFTWARE\packer-plugin-windows-optimize-missing'; name = 'Value' }; want = @{ present = $false; type = ''; data = '' } }
+            @{ id = 'registry'; target = @{ kind = 'registry'; path = 'SOFTWARE\packer-plugin-windows-optimize-missing'; name = 'Value' }; want = @{ present = $true; type = 'REG_DWORD'; data = 'text' } }
+            @{ id = 'service'; target = @{ kind = 'service'; name = 'packer-plugin-windows-optimize-missing' }; want = @{ present = $true; type = ''; data = 'invalid' } }
+            @{ id = 'setting'; target = @{ kind = 'power_setting'; scheme = 'x'; subgroup = 'x'; setting = 'x'; power_source = 'ac' }; want = @{ present = $true; type = ''; data = 'text' } }
+            @{ id = 'hibernation'; target = @{ kind = 'hibernation' }; want = @{ present = $true; type = ''; data = 'invalid' } }
+        )
+        $result = Invoke-Entry -Action 'Apply' -InputJson $request
+        $result.ExitCode | Should -Be 0
+        $items = @((ConvertFrom-EntryOutput -Bytes $result.Bytes).items)
+        $items.id | Should -Be @('absent', 'registry', 'service', 'setting', 'hibernation')
+        $items.ok | Should -Be @($true, $false, $false, $false, $false)
+        $items[1].error | Should -Not -BeNullOrEmpty
+        Test-Path -Path 'HKLM:\SOFTWARE\packer-plugin-windows-optimize-missing' | Should -BeFalse
     }
     It 'Probe returns a boot time' {
         $result = Invoke-Entry -Action 'Probe'
