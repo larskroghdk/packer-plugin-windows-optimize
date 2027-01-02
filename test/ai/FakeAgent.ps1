@@ -1,91 +1,37 @@
-#Requires -Version 7.2
+#Requires -Version 7.4
 
 <#
 .SYNOPSIS
-    Stands in for the codex CLI in the agent workflow tests.
+    Stands in for the Codex CLI in the tests of the review gate.
 
 .DESCRIPTION
-    The first argument names the agent; the rest are the arguments the workflow passed.
-    They are read from $args, unbound, so options such as -o reach the fake unchanged.
-    Each call is appended to the file named by FAKE_AGENT_LOG.
-    FAKE_CODEX_MODE chooses the behavior, so a test can produce approvals, rejections, malformed answers, failures and timeouts without any network access.
-    The codex mode approve-and-stage also stages a file in the repository named by FAKE_STAGE_REPO while the review runs.
-
-.EXAMPLE
-    pwsh -File FakeAgent.ps1 codex exec --sandbox read-only
+    Logs each call to FAKE_CODEX_LOG and answers as FAKE_CODEX_MODE says.
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.2.0
+    Version : 2.0.0
 #>
 
-
 $ErrorActionPreference = 'Stop'
-
-$Agent = [string]$args[0]
-$Arguments = [string[]]@($args | Select-Object -Skip 1)
-
-function Get-ArgumentValue {
-    <#
-    .SYNOPSIS
-        Returns the value that follows an option.
-
-    .DESCRIPTION
-        Finds the first occurrence of the option and returns the next argument, or $null.
-
-    .PARAMETER Name
-        The option, for example -o.
-
-    .OUTPUTS
-        System.String
-    #>
-    param(
-        [Parameter(Mandatory)]
-        [string]$Name
-    )
-    $index = [Array]::IndexOf($Arguments, $Name)
-    if ($index -ge 0 -and $index + 1 -lt $Arguments.Count) { $Arguments[$index + 1] } else { $null }
+$output = $args[[Array]::IndexOf($args, '-o') + 1]
+Add-Content -LiteralPath $env:FAKE_CODEX_LOG -Value ($args -join ' ')
+if ([Console]::In.ReadToEnd() -notmatch '<diff>') {
+    throw 'no diff on standard input'
 }
-
-if ($env:FAKE_AGENT_LOG) {
-    Add-Content -LiteralPath $env:FAKE_AGENT_LOG -Value ("$Agent " + ($Arguments -join ' ')) -Encoding utf8NoBOM
-}
-if ($Arguments -contains '--version') {
-    "$Agent fake 1.0.0"
-    exit 0
-}
-if ($Agent -eq 'codex' -and $Arguments.Count -ge 2 -and $Arguments[0] -eq 'login') {
-    'Logged in (fake)'
-    exit 0
-}
-$stdin = if ([Console]::IsInputRedirected) { [Console]::In.ReadToEnd() } else { '' }
-
-switch ($Agent) {
-    'codex' {
-        $mode = if ($env:FAKE_CODEX_MODE) { $env:FAKE_CODEX_MODE } else { 'approve' }
-        $output = Get-ArgumentValue -Name '-o'
-        $finding = @{ severity = 'high'; file = 'main.txt'; line = 1; title = 'Fake defect'; impact = 'Breaks things.'; remediation = 'Fix it.' }
-        switch ($mode) {
-            'approve' { $review = @{ verdict = 'approve'; summary = 'Looks correct.'; findings = @() } }
-            'approve-and-stage' {
-                Set-Content -LiteralPath (Join-Path $env:FAKE_STAGE_REPO 'late.txt') -Value 'staged during the review'
-                $null = & git -C $env:FAKE_STAGE_REPO add -- late.txt
-                $review = @{ verdict = 'approve'; summary = 'Looks correct.'; findings = @() }
-            }
-            'approve-with-high' { $review = @{ verdict = 'approve'; summary = 'Approved anyway.'; findings = @($finding) } }
-            'reject' { $review = @{ verdict = 'reject'; summary = 'Has a defect.'; findings = @($finding) } }
-            'malformed' { Set-Content -LiteralPath $output -Value '{"verdict":"maybe","summary":"unsure","findings":[]}'; exit 0 }
-            'wrong-types' { Set-Content -LiteralPath $output -Value '{"verdict":"approve","summary":42,"findings":{}}'; exit 0 }
-            'wrong-finding' { Set-Content -LiteralPath $output -Value '{"verdict":"approve","summary":"ok","findings":[{"severity":"low","file":"main.txt","line":"one","title":"t","impact":"i","remediation":"r"}]}'; exit 0 }
-            'fail' { [Console]::Error.WriteLine('401 Unauthorized: not logged in'); exit 1 }
-            'hang' { Start-Sleep -Seconds 60; exit 0 }
-        }
-        if ($stdin -notmatch '<diff>') {
-            [Console]::Error.WriteLine('no diff on standard input')
-            exit 2
-        }
-        Set-Content -LiteralPath $output -Value ($review | ConvertTo-Json -Depth 4) -Encoding utf8NoBOM
-        [Console]::Error.WriteLine("tokens used`n1,234")
-        exit 0
+$high = '{"severity":"high","file":"main.txt","line":1,"title":"Fake defect","impact":"Breaks.","remediation":"Fix it."}'
+$answer = switch ($env:FAKE_CODEX_MODE) {
+    'approve' { '{"verdict":"approve","summary":"Correct.","findings":[]}' }
+    'approve-and-stage' {
+        Set-Content -LiteralPath (Join-Path $env:FAKE_CODEX_REPO 'late.txt') -Value 'late'
+        & git -C $env:FAKE_CODEX_REPO add late.txt
+        '{"verdict":"approve","summary":"Correct.","findings":[]}'
     }
+    'approve-with-high' { "{`"verdict`":`"approve`",`"summary`":`"Approved anyway.`",`"findings`":[$high]}" }
+    'reject' { "{`"verdict`":`"reject`",`"summary`":`"Defect.`",`"findings`":[$high]}" }
+    'wrong-verdict' { '{"verdict":"maybe","summary":"Unsure.","findings":[]}' }
+    'wrong-finding' { '{"verdict":"approve","summary":"Ok.","findings":[{"severity":"low"}]}' }
+    'empty' { '' }
+    'fail' { exit 1 }
+    'hang' { Start-Sleep -Seconds 60 }
 }
+Set-Content -LiteralPath $output -Value $answer

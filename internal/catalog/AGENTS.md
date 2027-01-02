@@ -8,7 +8,7 @@ The optimization model ([model.go](model.go)), the catalog itself ([optimization
 - Use the narrowest `Applies` rules where Windows honors the setting: installation types, build range and, for policies Pro ignores, `Editions: enterpriseClient`.
 - Build changes with the helpers (`registryDWORD`, `serviceStart`, `taskState`, `powerIndex`) so targets are well formed.
 - The ID prefix must match the category (`idPrefixCategory`). IDs are stable: they appear in user templates and in journals on deployed machines. Never rename one.
-- After any catalog change, run `make catalog` to regenerate `docs/catalog.md`. `make lint` fails if it's stale (I6).
+- After any catalog change, run `make catalog` to regenerate `docs/catalog.md`. `make check` fails if it's stale (I6).
 - `All` returns a deep copy. Callers may modify the result.
 
 ## Footguns

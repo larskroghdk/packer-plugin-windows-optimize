@@ -26,7 +26,7 @@ Scenarios: dry run changes nothing; apply then re-apply is idempotent and keeps 
 ## Guest script tests
 
 ```sh
-make test-ps
+sh scripts/check.sh guest-Registry guest-Power
 ```
 
 They run with Pester 5 or 6 under `powershell.exe` (5.1), the PowerShell the plugin uses on the guest. Registry and service-key reads run against a scratch key under HKCU used as the root, power reads use the real power API without writing, and `sc.exe`, `powercfg.exe` and the ScheduledTasks cmdlets are mocked. The entry-point tests run the read-only actions, and `WriteJournal` with `ProgramData` redirected to a temporary folder, in a child process and check the JSON contract, the exit codes and that the output has no byte order mark.

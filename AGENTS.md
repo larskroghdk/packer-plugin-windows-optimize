@@ -15,6 +15,7 @@ A Packer provisioner plugin that applies validated, reversible performance optim
 | `guest/` | Embedded PowerShell 5.1 run on the guest | [guest/AGENTS.md](guest/AGENTS.md) |
 | `cmd/catalogdoc/` | Generates `docs/catalog.md` | [internal/catalog/AGENTS.md](internal/catalog/AGENTS.md) |
 | `cmd/doccheck/` | Lint for the Go documentation rules of I19 | — |
+| `scripts/` | The list of checks, and the Codex review gate | [docs/ai-development.md](docs/ai-development.md) |
 | `test/pester/` | Guest-script tests | [guest/AGENTS.md](guest/AGENTS.md) |
 | `test/integration/` | Live Packer tests (build tag `integration`) | [docs/testing.md](docs/testing.md) |
 
@@ -26,7 +27,7 @@ A Packer provisioner plugin that applies validated, reversible performance optim
 
 | Command | Does |
 | --- | --- |
-| `make check` | Module tidiness, lint (including pinned staticcheck and govulncheck), typecheck and tests. Required before commit |
+| `make check` | Every lint, type check and test, in parallel. Runs [scripts/check.sh](scripts/check.sh), which also takes check names. Required before commit |
 | `make generate` | Regenerate `provisioner/config.hcl2spec.go` |
 | `make catalog` | Regenerate `docs/catalog.md` |
 | `make test-integration` | Live tests; needs `WO_TEST_*` variables, see [docs/testing.md](docs/testing.md) |
@@ -34,7 +35,7 @@ A Packer provisioner plugin that applies validated, reversible performance optim
 
 ## Footguns
 
-- `make` is not on the default Git Bash PATH on Windows. Run the recipe lines from the [Makefile](Makefile) directly.
+- `make` is not on the default Git Bash PATH on Windows. Run `sh scripts/check.sh`, or the recipe lines from the [Makefile](Makefile).
 - `.ps1` files must stay ASCII with CRLF. Tools that rewrite files (`sed -i`, some editors) can strip the CR; `guest/guest_test.go` catches it.
 - Pester tests must run under `powershell.exe` 5.1, the PowerShell on the guest, not only `pwsh`.
 - `go.mod` declares a newer Go version than some machines have. Go 1.21 or later downloads that toolchain automatically.
@@ -43,18 +44,12 @@ A Packer provisioner plugin that applies validated, reversible performance optim
 
 ## Agent workflow
 
-Two agents work on this repository with fixed roles. [docs/ai-development.md](docs/ai-development.md) covers setup, the scripts and troubleshooting. The hooks are optional for human contributors; CI is authoritative.
+Claude Code is the lead developer: it decides the design, writes code, tests and documentation, and fixes review findings. Codex reviews every commit independently through the pre-commit hook. The hooks are optional for human contributors; CI is authoritative. [docs/ai-development.md](docs/ai-development.md) covers setup and troubleshooting.
 
-| Agent | Role | When |
-| --- | --- | --- |
-| Claude Code | Lead developer: decides the design, writes code, tests and documentation, fixes review findings | Always |
-| Codex CLI | Independent reviewer of every changeset, through the pre-commit hook | Every commit |
-
-- Run the deterministic checks before asking for a review. The pre-commit hook runs the matching checks from `scripts/ai/settings.psd1` and then Codex on the exact staged snapshot. A commit is allowed only when Codex approves that changeset and reports no critical or high finding.
-- An approval belongs to one changeset (base tree and result tree). Any change to the staged content needs a new review. The pre-push hook blocks commits without an approval; review them with `Invoke-CodexReview.ps1 -Commit <sha>`.
-- Never bypass the hooks (`--no-verify`, `core.hooksPath` overrides) and never write to `.git/ai`. A failed or unavailable review blocks the commit. Fix the findings and commit again.
-- Codex runs only through the scripts in `scripts/ai`. It never starts further agents and never commits or pushes; the scripts and hooks refuse to run under it (`AI_AGENT_ACTIVE`).
-- When reviewing as Codex, report findings only. Don't edit files.
+- A commit needs passing checks and a Codex review without critical or high findings. The approval is valid for exactly the staged content.
+- A change gets at most two review rounds. Fix critical and high findings and commit again. Fix medium and low findings or list them for the user. If the second review still rejects the change, stop and let the user decide.
+- Never bypass the hooks (`--no-verify`, `core.hooksPath` overrides) and never write to `.git/ai`.
+- Codex never edits files, commits, pushes or starts other agents.
 
 ## Skills
 
