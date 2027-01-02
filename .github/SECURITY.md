@@ -56,4 +56,17 @@ Fixes are released in a new version and disclosed through a GitHub Security Advi
 
 ## Verifying releases
 
-Download `packer-plugin-windows-optimize_v<VERSION>_SHA256SUMS` and its detached `.sig` from the GitHub release. Verify the signature with GPG using the maintainer's release signing key, then check the plugin ZIP against the checksums.
+Download `packer-plugin-windows-optimize_v<VERSION>_SHA256SUMS`, its detached `.sig` and the plugin ZIP from the GitHub release. Import the [release signing key](release-signing-key.asc) and verify the signature, then check the ZIP against the checksums:
+
+```sh
+gpg --import release-signing-key.asc
+gpg --verify packer-plugin-windows-optimize_v<VERSION>_SHA256SUMS.sig packer-plugin-windows-optimize_v<VERSION>_SHA256SUMS
+sha256sum --check --ignore-missing packer-plugin-windows-optimize_v<VERSION>_SHA256SUMS
+```
+
+| Releases | Fingerprint of the signing key |
+| --- | --- |
+| After v0.1.0 | `9F31 76E3 BCED 50BE 7021 0C2C DDCE D219 DDD4 53D6`, expires 2029-01-01 |
+| v0.1.0 | `EFDA D5B8 472D 109B 3206 F01A AA7C CB25 71D5 41D4` |
+
+The file contains only the current key.

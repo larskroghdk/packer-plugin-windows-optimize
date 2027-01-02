@@ -34,7 +34,7 @@ The catalog also contains nothing that weakens passwords, accounts, SMB, TLS, Sm
 
 ## Release integrity
 
-Release archives are listed in a `SHA256SUMS` file signed with the maintainer's GPG key. Packer checks the checksum on install.
+Release archives are listed in a `SHA256SUMS` file signed with the release signing key. Packer checks the checksum on install, not the signature. The [security policy](../.github/SECURITY.md#verifying-releases) has the key and the steps to verify a release.
 
 The release workflow publishes only a version tag on a commit that is on `main`, after every check has passed. It builds without a shared cache, in the `release` environment.
 
