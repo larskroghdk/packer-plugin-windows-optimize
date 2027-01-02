@@ -546,3 +546,55 @@ func TestProvisionUnknownWinRMWithNothingToRestore(t *testing.T) {
 		t.Errorf("dry run: error %v, warnings %v", err, r.Warnings)
 	}
 }
+
+func TestReportRecordsFailedRun(t *testing.T) {
+	g := newFakeGuest(t)
+	g.intercept = func(_ context.Context, command string) error {
+		if strings.Contains(command, "-Action Apply") {
+			return errors.New("connection reset")
+		}
+		return nil
+	}
+	r, err := provision(t, g, nil)
+	if err == nil {
+		t.Fatal("a lost connection must fail the build")
+	}
+	if r.Error != err.Error() || !strings.Contains(r.Error, "connection reset") {
+		t.Errorf("report error %q, build error %q", r.Error, err)
+	}
+	if r.Summary.Pending == 0 || r.Journal.Added == 0 || r.Journal.Entries != r.Journal.Added {
+		t.Errorf("summary %+v, journal %+v", r.Summary, r.Journal)
+	}
+
+	r, err = provision(t, newFakeGuest(t), nil)
+	if err != nil || r.Error != "" {
+		t.Errorf("successful run: error %v, report error %q", err, r.Error)
+	}
+}
+
+func TestReportCountsOnlyWrittenJournalEntries(t *testing.T) {
+	g := newFakeGuest(t)
+	g.intercept = func(_ context.Context, command string) error {
+		if strings.Contains(command, "-Action WriteJournal") {
+			return errors.New("connection reset")
+		}
+		return nil
+	}
+	r, err := provision(t, g, nil)
+	if err == nil || !strings.Contains(err.Error(), "no changes were made") {
+		t.Fatalf("error %v", err)
+	}
+	if r.Journal.Added != 0 || r.Journal.Entries != 0 {
+		t.Errorf("journal %+v, want nothing added", r.Journal)
+	}
+}
+
+func TestGuestErrorReachesBuildError(t *testing.T) {
+	g := newFakeGuest(t)
+	g.journal = []byte("{}")
+	g.failAction = map[string]string{"ReadJournal": "The journal directory is owned by S-1-5-32-545"}
+	_, err := provision(t, g, nil)
+	if err == nil || !strings.Contains(err.Error(), "owned by S-1-5-32-545") || strings.Contains(err.Error(), "ScriptBlock") {
+		t.Errorf("error %v, want the guest's message without the stack trace", err)
+	}
+}

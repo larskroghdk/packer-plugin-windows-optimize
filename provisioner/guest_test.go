@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -42,6 +43,7 @@ type fakeGuest struct {
 	actions  []string
 	commands []string
 
+	failAction     map[string]string
 	failApply      map[string]string
 	ignoreApply    map[string]bool
 	revertOnReboot map[string]catalog.Value
@@ -124,18 +126,16 @@ func (g *fakeGuest) Start(ctx context.Context, cmd *packer.RemoteCmd) error {
 	}
 	g.mu.Lock()
 	g.commands = append(g.commands, cmd.Command)
-	code, out := g.run(cmd.Command)
+	code, stderr := g.run(cmd.Command)
 	g.mu.Unlock()
 	go func() {
-		if out != "" {
-			fmt.Fprintln(cmd.Stdout, out)
-		}
+		fmt.Fprint(cmd.Stderr, stderr)
 		cmd.SetExited(code)
 	}()
 	return nil
 }
 
-// run executes one command line.
+// run executes one command line and returns its exit status and stderr.
 func (g *fakeGuest) run(command string) (int, string) {
 	if !g.restartAt.IsZero() && !time.Now().Before(g.restartAt) {
 		g.reboot()
@@ -156,7 +156,7 @@ func (g *fakeGuest) run(command string) (int, string) {
 	g.actions = append(g.actions, action)
 	result, err := g.action(action, g.files[input])
 	if err != nil {
-		return 1, "ERROR: " + err.Error()
+		return 1, "ERROR: " + err.Error() + "\nERROR: at <ScriptBlock>, line 1\n"
 	}
 	data, err := json.Marshal(result)
 	if err != nil {
@@ -168,6 +168,9 @@ func (g *fakeGuest) run(command string) (int, string) {
 
 // action runs one guest action on its decoded input.
 func (g *fakeGuest) action(name string, input []byte) (any, error) {
+	if msg, ok := g.failAction[name]; ok {
+		return nil, errors.New(msg)
+	}
 	switch name {
 	case "Detect":
 		return g.facts, nil

@@ -15,9 +15,10 @@ const (
 )
 
 const (
-	minimumClientBuild = 14393
-	minimumServerBuild = 14393
-	firstWindows11     = 22000
+	editionMultiSession = "serverrdsh"
+	minimumClientBuild  = 14393
+	minimumServerBuild  = 14393
+	firstWindows11      = 22000
 )
 
 // Release is the classified guest OS. Known is false for a build that is
@@ -57,7 +58,11 @@ func Classify(o OS) (Release, error) {
 		return Release{}, fmt.Errorf("unsupported Windows version %d.%d: Windows 10, Windows 11 and Windows Server 2016 or later are required", o.Major, o.Minor)
 	}
 	r := Release{Build: o.Build, Edition: strings.ToLower(o.EditionID)}
-	switch o.ProductType {
+	productType := o.ProductType
+	if productType == ProductTypeServer && r.Edition == editionMultiSession {
+		productType = ProductTypeWorkstation
+	}
+	switch productType {
 	case ProductTypeDomainController:
 		return Release{}, fmt.Errorf("domain controllers are not supported: optimizing a domain controller template is out of scope")
 	case ProductTypeServer:

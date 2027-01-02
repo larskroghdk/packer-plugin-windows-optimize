@@ -14,6 +14,9 @@ func TestClassify(t *testing.T) {
 	client := func(build int) OS {
 		return OS{Major: 10, Build: build, ProductType: ProductTypeWorkstation, InstallationType: "Client", EditionID: "Enterprise"}
 	}
+	multiSession := func(build int) OS {
+		return OS{Major: 10, Build: build, ProductType: ProductTypeServer, InstallationType: "Client", EditionID: "ServerRdsh"}
+	}
 	tests := []struct {
 		os           OS
 		name         string
@@ -30,6 +33,8 @@ func TestClassify(t *testing.T) {
 		{client(26100), "Windows 11 version 24H2", InstallationClient, true},
 		{client(19046), "Windows 10 build 19046", InstallationClient, false},
 		{client(27000), "Windows 11 build 27000", InstallationClient, false},
+		{multiSession(19045), "Windows 10 version 22H2", InstallationClient, true},
+		{multiSession(26100), "Windows 11 version 24H2", InstallationClient, true},
 	}
 	for _, tc := range tests {
 		r, err := Classify(tc.os)

@@ -12,6 +12,20 @@ import (
 	"github.com/larskroghdk/packer-plugin-windows-optimize/guest"
 )
 
+const (
+	stderrLimit      = 4096
+	guestErrorPrefix = "ERROR: "
+)
+
+type limitedBuffer struct {
+	data []byte
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	b.data = append(b.data, p[:min(stderrLimit-len(b.data), len(p))]...)
+	return len(p), nil
+}
+
 type remote struct {
 	comm packer.Communicator
 	ui   packer.Ui
@@ -76,18 +90,30 @@ func (r *remote) cleanup(ctx context.Context) error {
 	return r.exec(ctx, cmd)
 }
 
-// exec runs command on the guest, streaming its output to the Packer UI.
 func (r *remote) exec(ctx context.Context, command string) error {
 	return await(ctx, func() error {
-		cmd := &packer.RemoteCmd{Command: command}
+		var stderr limitedBuffer
+		cmd := &packer.RemoteCmd{Command: command, Stderr: &stderr}
 		if err := cmd.RunWithUi(ctx, r.comm, r.ui); err != nil {
 			return err
 		}
 		if code := cmd.ExitStatus(); code != 0 {
+			if message := guestError(string(stderr.data)); message != "" {
+				return fmt.Errorf("command exited with status %d: %s", code, message)
+			}
 			return fmt.Errorf("command exited with status %d", code)
 		}
 		return nil
 	})
+}
+
+func guestError(stderr string) string {
+	for line := range strings.Lines(stderr) {
+		if message, ok := strings.CutPrefix(line, guestErrorPrefix); ok {
+			return strings.TrimSpace(message)
+		}
+	}
+	return ""
 }
 
 // await runs call and stops waiting for it when ctx ends. Packer's communicator

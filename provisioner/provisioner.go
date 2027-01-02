@@ -78,7 +78,7 @@ func (p *Provisioner) Provision(ctx context.Context, ui packer.Ui, comm packer.C
 	if err := r.remote.cleanup(cleanupCtx); err != nil {
 		r.warn("could not remove the guest working directory %s: %v", r.remote.dir, err)
 	}
-	result := r.report()
+	result := r.report(runErr)
 	for _, line := range result.SummaryLines() {
 		ui.Say(line)
 	}
@@ -155,14 +155,18 @@ func (r *run) mode() string {
 	return report.ModeApply
 }
 
-// report builds the report from the run's current state.
-func (r *run) report() *report.Report {
+func (r *run) report(runErr error) *report.Report {
+	message := ""
+	if runErr != nil {
+		message = runErr.Error()
+	}
 	return report.Build(report.Input{
 		Plugin:       "packer-plugin-windows-optimize " + Version,
 		StartedAt:    r.started,
 		FinishedAt:   time.Now(),
 		Mode:         r.mode(),
 		Profile:      r.cfg.Profile,
+		Error:        message,
 		Facts:        r.facts,
 		Release:      r.release,
 		Plan:         r.plan,
@@ -244,7 +248,6 @@ func (r *run) rollback(ctx context.Context) error {
 		return err
 	}
 	r.rollbackPlan = plan.NewRollback(journal, r.catalog)
-	r.journal.Entries = len(journal.Entries)
 	if len(journal.Entries) == 0 {
 		r.ui.Say("The rollback journal is empty: nothing to restore.")
 		return nil
@@ -396,10 +399,11 @@ func (r *run) recordJournal(ctx context.Context, pending []*plan.ChangeItem) err
 	if err != nil {
 		return fmt.Errorf("%w; no changes were made", err)
 	}
-	r.journal.Added = journal.Record(pending, time.Now())
+	added := journal.Record(pending, time.Now())
 	if err := r.writeJournal(ctx, journal); err != nil {
 		return fmt.Errorf("%w; no changes were made", err)
 	}
+	r.journal.Added = added
 	return nil
 }
 
@@ -417,7 +421,12 @@ func (r *run) readJournal(ctx context.Context) (*plan.Journal, error) {
 		return nil, fmt.Errorf("decode the ReadJournal result: %w", err)
 	}
 	r.journal.Path = res.Path
-	return plan.ParseJournal([]byte(res.Content))
+	journal, err := plan.ParseJournal([]byte(res.Content))
+	if err != nil {
+		return nil, err
+	}
+	r.journal.Entries = len(journal.Entries)
+	return journal, nil
 }
 
 // writeJournal uploads journal and makes it the guest's rollback journal. An
