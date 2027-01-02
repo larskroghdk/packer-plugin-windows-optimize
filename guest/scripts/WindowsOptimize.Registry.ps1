@@ -14,7 +14,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.0.0
+    Version : 1.0.1
 #>
 
 
@@ -198,17 +198,20 @@ function Set-WORegistryValue {
         [AllowEmptyString()]
         [string]$Data
     )
+    $value = $Data
+    if ($Type -eq 'REG_DWORD') {
+        $value = ConvertTo-WOInt32 -Value ([uint32]::Parse($Data, [Globalization.CultureInfo]::InvariantCulture))
+    }
     $key = $Root.CreateSubKey($Path, $true)
     if ($null -eq $key) {
         throw "Unable to open or create registry key HKLM\$Path"
     }
     try {
         if ($Type -eq 'REG_DWORD') {
-            $number = [uint32]::Parse($Data, [Globalization.CultureInfo]::InvariantCulture)
-            $key.SetValue($Name, (ConvertTo-WOInt32 -Value $number), [Microsoft.Win32.RegistryValueKind]::DWord)
+            $key.SetValue($Name, $value, [Microsoft.Win32.RegistryValueKind]::DWord)
         }
         else {
-            $key.SetValue($Name, $Data, [Microsoft.Win32.RegistryValueKind]::String)
+            $key.SetValue($Name, $value, [Microsoft.Win32.RegistryValueKind]::String)
         }
     }
     finally {

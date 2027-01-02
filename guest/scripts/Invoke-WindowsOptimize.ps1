@@ -38,7 +38,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.1.1
+    Version : 1.2.0
 #>
 
 [CmdletBinding()]
@@ -63,7 +63,7 @@ trap {
 }
 
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-foreach ($part in 'NativeCommand', 'Registry', 'Services', 'ScheduledTasks', 'Power', 'Facts') {
+foreach ($part in 'NativeCommand', 'Registry', 'Services', 'ScheduledTasks', 'Power', 'Facts', 'Journal') {
     . (Join-Path -Path $scriptRoot -ChildPath "WindowsOptimize.$part.ps1")
 }
 
@@ -383,92 +383,6 @@ function Invoke-WOApply {
     $results
 }
 
-function Get-WOJournalPath {
-    <#
-    .SYNOPSIS
-        Returns the path of the rollback journal.
-
-    .DESCRIPTION
-        The journal lives in ProgramData so it survives the removal of the working directory
-        and restarts, and a later build or the rollback option can read it.
-
-    .OUTPUTS
-        System.String
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param()
-    Join-Path -Path $env:ProgramData -ChildPath 'packer-plugin-windows-optimize\journal.json'
-}
-
-function Assert-WOJournalDirectory {
-    <#
-    .SYNOPSIS
-        Fails when an existing journal directory could have been prepared by a standard user.
-
-    .DESCRIPTION
-        ProgramData lets standard users create directories, so one could create the journal
-        directory before the first run and keep access to the files in it. An existing
-        directory is accepted only when it is not a reparse point and is owned by SYSTEM,
-        the Administrators group or the current user. A missing directory is accepted.
-
-    .PARAMETER Path
-        The directory.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$Path
-    )
-    if (-not (Test-Path -LiteralPath $Path)) {
-        return
-    }
-    $item = Get-Item -LiteralPath $Path -Force
-    if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        throw "The journal directory $Path is not a plain directory"
-    }
-    $owner = (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value
-    $trusted = 'S-1-5-18', 'S-1-5-32-544', [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    if ($owner -notin $trusted) {
-        throw "The journal directory $Path is owned by $owner, not by SYSTEM or Administrators"
-    }
-}
-
-function Initialize-WOJournalDirectory {
-    <#
-    .SYNOPSIS
-        Creates the journal directory and restricts it to administrators.
-
-    .DESCRIPTION
-        ProgramData lets standard users create files, so the directory is limited to SYSTEM
-        and the Administrators group, without inherited entries. A new directory is created
-        together with that ACL, and the directory must then pass Assert-WOJournalDirectory.
-        Checking after the creation also covers a directory that someone else created in the
-        meantime. A standard user can then not plant or edit the journal that a rollback
-        would apply.
-
-    .PARAMETER Path
-        The directory.
-    #>
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)]
-        [string]$Path
-    )
-    $acl = New-Object System.Security.AccessControl.DirectorySecurity
-    $acl.SetAccessRuleProtection($true, $false)
-    $inherit = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
-    foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
-        $identity = New-Object System.Security.Principal.SecurityIdentifier ($sid)
-        $rule = New-Object System.Security.AccessControl.FileSystemAccessRule ($identity, 'FullControl', $inherit, 'None', 'Allow')
-        $acl.AddAccessRule($rule)
-    }
-    $null = [IO.Directory]::CreateDirectory($Path, $acl)
-    Assert-WOJournalDirectory -Path $Path
-    $acl.SetOwner((New-Object System.Security.Principal.SecurityIdentifier ('S-1-5-32-544')))
-    Set-Acl -LiteralPath $Path -AclObject $acl
-}
-
 switch ($Action) {
     'Detect' {
         Write-WOResult -Path $OutputPath -Result (Get-WOSystemFact)
@@ -500,29 +414,17 @@ switch ($Action) {
     }
     'ReadJournal' {
         $path = Get-WOJournalPath
-        Assert-WOJournalDirectory -Path (Split-Path -Parent $path)
-        $content = ''
-        if (Test-Path -LiteralPath $path -PathType Leaf) {
-            $content = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
-        }
-        Write-WOResult -Path $OutputPath -Result ([PSCustomObject]@{ path = $path; content = $content })
+        Write-WOResult -Path $OutputPath -Result ([PSCustomObject]@{ path = $path; content = (Read-WOJournal -Path $path) })
     }
     'WriteJournal' {
         $request = Read-WOInput -Path $InputPath
         $path = Get-WOJournalPath
-        if ([string]::IsNullOrEmpty($request.source)) {
-            Assert-WOJournalDirectory -Path (Split-Path -Parent $path)
-            if (Test-Path -LiteralPath $path -PathType Leaf) {
-                Remove-Item -LiteralPath $path -Force
-                Write-WOLog "Removed the rollback journal $path"
-            }
-        }
-        else {
-            Initialize-WOJournalDirectory -Path (Split-Path -Parent $path)
-            $temporary = "$path.tmp"
-            Copy-Item -LiteralPath $request.source -Destination $temporary -Force
-            Move-Item -LiteralPath $temporary -Destination $path -Force
+        if (-not [string]::IsNullOrEmpty($request.source)) {
+            Write-WOJournal -Path $path -Source $request.source
             Write-WOLog "Wrote the rollback journal $path"
+        }
+        elseif (Remove-WOJournal -Path $path) {
+            Write-WOLog "Removed the rollback journal $path"
         }
         Write-WOResult -Path $OutputPath -Result ([PSCustomObject]@{ path = $path })
     }

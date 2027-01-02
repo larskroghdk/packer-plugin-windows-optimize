@@ -64,5 +64,6 @@ The report says `reboot.required = true` when a restart is still needed but `reb
 | Symptom | Cause |
 | --- | --- |
 | `The rollback journal is empty: nothing to restore.` | Nothing was applied on this machine, or a previous rollback already restored everything. |
+| `The journal directory <path> is owned by`, `inherits access` or `gives access to <SID>` | The plugin creates the directory for SYSTEM and Administrators only, so someone or something else created or changed it. Check `journal.json` in it. If you trust the journal, remove the extra access and inheritance. Otherwise delete the directory. |
 | `n journal entries could not be restored and were kept in the journal` | The failed entries stay in the journal with their reason in the report. Fix the cause and run the rollback again. |
 | Rollback restores a value you changed after the build | The journal holds the value from before the plugin first changed it, not later changes. Remove the journal (`%ProgramData%\packer-plugin-windows-optimize\journal.json`) once you no longer want to roll back. |

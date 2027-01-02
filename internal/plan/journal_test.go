@@ -193,3 +193,41 @@ func TestRollbackRejectsUnknownTargets(t *testing.T) {
 		t.Errorf("%d entries remain, want the 2 refused ones", got)
 	}
 }
+
+func TestRollbackRejectsInvalidOriginals(t *testing.T) {
+	targets := map[catalog.Kind]catalog.Target{}
+	for _, o := range catalog.All() {
+		for _, c := range o.Changes {
+			targets[c.Target.Kind] = c.Target
+		}
+	}
+	tests := []struct {
+		kind  catalog.Kind
+		value catalog.Value
+		valid bool
+	}{
+		{catalog.KindRegistry, catalog.Value{}, true},
+		{catalog.KindRegistry, catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "4294967295"}, true},
+		{catalog.KindRegistry, catalog.Value{Present: true, Type: catalog.RegSZ, Data: ""}, true},
+		{catalog.KindRegistry, catalog.Value{Present: true, Type: catalog.RegDWORD, Data: "-1"}, false},
+		{catalog.KindRegistry, catalog.Value{Present: true, Type: "REG_BINARY", Data: "0"}, false},
+		{catalog.KindService, catalog.Value{Present: true, Data: catalog.ServiceManual}, true},
+		{catalog.KindService, catalog.Value{Present: true, Data: "boot"}, false},
+		{catalog.KindService, catalog.Value{Data: catalog.ServiceManual}, false},
+		{catalog.KindScheduledTask, catalog.Value{Present: true, Data: "running"}, false},
+		{catalog.KindPowerSetting, catalog.Value{Present: true, Data: "4294967296"}, false},
+		{catalog.KindPowerScheme, catalog.Value{Present: true}, false},
+		{catalog.KindHibernation, catalog.Value{Present: true, Data: "on"}, false},
+	}
+	for _, tt := range tests {
+		target, ok := targets[tt.kind]
+		if !ok {
+			t.Fatalf("the catalog has no %s change", tt.kind)
+		}
+		j := &Journal{Entries: []JournalEntry{{ID: target.ID(), Target: target, Original: tt.value}}}
+		c := NewRollback(j, catalog.All()).Changes[0]
+		if valid := c.Status == ChangePending; valid != tt.valid {
+			t.Errorf("%s %+v is %s (%s), want valid %v", tt.kind, tt.value, c.Status, c.Reason, tt.valid)
+		}
+	}
+}

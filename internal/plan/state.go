@@ -2,7 +2,9 @@ package plan
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -151,44 +153,39 @@ func matchIf(ok bool) Comparison {
 	return Mismatch
 }
 
-// restoreValue returns the value that puts a target of kind back into the
-// state before. The plugin only changes what it can put back.
-func restoreValue(kind catalog.Kind, before State) (catalog.Value, error) {
-	v := before.Value()
+func checkRestorable(kind catalog.Kind, v catalog.Value) error {
+	if !v.Present && kind != catalog.KindRegistry {
+		return errors.New("an absent value cannot be restored")
+	}
+	ok := false
 	switch kind {
 	case catalog.KindRegistry:
-		if !v.Present || v.Type == catalog.RegDWORD || v.Type == catalog.RegSZ {
-			return v, nil
+		if v.Present && v.Type != catalog.RegDWORD && v.Type != catalog.RegSZ {
+			return fmt.Errorf("registry type %s cannot be restored", v.Type)
 		}
-		return v, fmt.Errorf("registry type %s cannot be restored", v.Type)
+		ok = !v.Present || v.Type == catalog.RegSZ || isUint32(v.Data)
 	case catalog.KindService:
-		switch v.Data {
-		case catalog.ServiceAutomatic, catalog.ServiceAutomaticDelayed, catalog.ServiceManual, catalog.ServiceDisabled:
-			return v, nil
-		}
-		return v, fmt.Errorf("start type %q cannot be restored", v.Data)
+		ok = slices.Contains([]string{catalog.ServiceAutomatic, catalog.ServiceAutomaticDelayed, catalog.ServiceManual, catalog.ServiceDisabled}, v.Data)
 	case catalog.KindScheduledTask:
-		if v.Data == catalog.TaskEnabled || v.Data == catalog.TaskDisabled {
-			return v, nil
-		}
-		return v, fmt.Errorf("task state %q cannot be restored", v.Data)
+		ok = v.Data == catalog.TaskEnabled || v.Data == catalog.TaskDisabled
 	case catalog.KindPowerSetting:
-		if _, err := strconv.ParseUint(v.Data, 10, 32); err != nil {
-			return v, fmt.Errorf("power index %q cannot be restored", v.Data)
-		}
-		return v, nil
+		ok = isUint32(v.Data)
 	case catalog.KindPowerScheme:
-		if v.Data == "" {
-			return v, fmt.Errorf("the active power scheme is unknown")
-		}
-		return v, nil
+		ok = v.Data != ""
 	case catalog.KindHibernation:
-		if v.Data == catalog.HibernationEnabled || v.Data == catalog.HibernationDisabled {
-			return v, nil
-		}
-		return v, fmt.Errorf("hibernation state %q cannot be restored", v.Data)
+		ok = v.Data == catalog.HibernationEnabled || v.Data == catalog.HibernationDisabled
+	default:
+		return fmt.Errorf("unknown kind %q", kind)
 	}
-	return v, fmt.Errorf("unknown kind %q", kind)
+	if !ok {
+		return fmt.Errorf("%s value %q cannot be restored", kind, v.Data)
+	}
+	return nil
+}
+
+func isUint32(s string) bool {
+	_, err := strconv.ParseUint(s, 10, 32)
+	return err == nil
 }
 
 // deref returns the string s points to, or "" for nil.

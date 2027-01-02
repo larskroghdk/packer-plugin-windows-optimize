@@ -13,7 +13,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.0.1
+    Version : 1.0.2
 #>
 
 
@@ -120,7 +120,8 @@ function Get-WOServiceDependency {
 
     .DESCRIPTION
         Walks ServicesDependedOn breadth-first and returns each service name once, sorted.
-        The plugin never changes the start type of a service in this list.
+        The plugin never changes the start type of a service in this list, so a service whose
+        dependencies cannot be read is an error.
 
     .PARAMETER Name
         The service whose dependencies are listed.
@@ -139,7 +140,11 @@ function Get-WOServiceDependency {
     $queue.Enqueue((Get-Service -Name $Name -ErrorAction Stop))
     while ($queue.Count -gt 0) {
         $service = $queue.Dequeue()
-        foreach ($dependency in $service.ServicesDependedOn) {
+        $dependencies = $service.ServicesDependedOn
+        if ($null -eq $dependencies) {
+            throw "The dependencies of the service $($service.ServiceName) cannot be read"
+        }
+        foreach ($dependency in $dependencies) {
             if ($seen.Add($dependency.ServiceName)) {
                 $queue.Enqueue($dependency)
             }
