@@ -4,9 +4,9 @@ Bug reports, catalog proposals and protection rules are welcome. Open an issue b
 
 ## Setup
 
-You need Go 1.21 or later, which downloads the version in `go.mod`, plus `staticcheck`, Packer, `pwsh` with PSScriptAnalyzer 1.24.0, and Windows PowerShell 5.1 with Pester 5 or 6. `make init` installs the Go tools, and `make fmt` formats the Go, PowerShell and HCL files.
+You need Go 1.21 or later, which downloads the version in `go.mod`, plus Packer, `pwsh` with PSScriptAnalyzer 1.24.0, and Windows PowerShell 5.1 with Pester 5 or 6. `make fmt` formats the Go, PowerShell and HCL files.
 
-`make` isn't on the default Git Bash PATH on Windows. If it's missing, run the recipe lines from the [Makefile](Makefile) directly.
+`make` isn't on the default Git Bash PATH on Windows. Without it, run `sh scripts/check.sh` instead of `make check`, and the recipe lines from the [Makefile](Makefile) for the other targets.
 
 ## Before you open a pull request
 
@@ -17,7 +17,7 @@ You need Go 1.21 or later, which downloads the version in `go.mod`, plus `static
 
 ## Code rules
 
-- **Document what a reader needs (I19).** Packages and exported Go symbols get a doc comment, and PowerShell scripts get comment-based help. Other comments say why, not what. Raise the script-level `Version` when a script's behavior changes.
+- **Document what a reader needs (I19).** Packages and exported Go symbols get a doc comment, and PowerShell scripts get comment-based help. Code has no other comments. Raise the script-level `Version` when a script's behavior changes.
 - **Decisions belong in Go (I14).** Guest scripts only detect, read and write state.
 - PowerShell files are ASCII with CRLF line endings. `guest_test.go` checks this.
 - Run `make generate` after changing a `mapstructure` field in `provisioner/config.go`.

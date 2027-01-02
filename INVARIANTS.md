@@ -20,7 +20,7 @@ Hard constraints. A change that breaks one of these is wrong even if tests pass.
   Enforced by: the security rules in `internal/plan/protect.go`; `TestNoSecurityControlIsDisabled`, `TestCatalogNeverTouchesProtectedTargets`.
 
 - **I6** **`docs/catalog.md` is generated from the catalog** by `make catalog` and never edited by hand.
-  Enforced by: `catalogdoc -check` in `make lint`.
+  Enforced by: `catalogdoc -check` in `make check`.
 
 ## Packer session safety
 
@@ -64,5 +64,5 @@ Hard constraints. A change that breaks one of these is wrong even if tests pass.
 - **I18** **`make check` passes before a change is committed.** The `//go:embed scripts/*.ps1` directive in `guest/guest.go` stays in place, and every `.ps1` file is ASCII with CRLF line endings.
   Enforced by: `make check`, locally and in `.github/workflows/build.yml`; `TestScriptsAreComplete`, `TestScriptsAreWindowsPowerShellSafe`.
 
-- **I19** **Code is documented where a reader needs it.** Every non-test Go package and every exported Go type, function and method outside tests has a doc comment that starts with its name. Every `.ps1` file has comment-based help with a `.SYNOPSIS`, and script-level `.NOTES` with `Author` and a semantic `Version` that is raised when behavior changes. Other comments explain why, never what the next line does.
-  Enforced by: `make doccheck`, part of `make lint`: `cmd/doccheck` for Go and `psdoccheck.sh` for the PowerShell synopsis. The rest is checked in review only.
+- **I19** **Code is documented where a reader needs it.** Every non-test Go package and every exported Go type, function and method outside tests has a doc comment that starts with its name. Every `.ps1` file has comment-based help with a `.SYNOPSIS`, and script-level `.NOTES` with `Author` and a semantic `Version` that is raised when behavior changes. Code has no other comments: put the reason in a name, an error message, the commit message or `docs/`.
+  Enforced by: `make check`: `cmd/doccheck` for Go and `scripts/psdoccheck.sh` for the PowerShell synopsis. The rest is checked in review only.

@@ -1,6 +1,7 @@
 #!/bin/sh
 
 set -eu
+cd "$(dirname "$0")/.."
 
 problems=$(find guest test scripts -name '*.ps1' -exec awk '
     function finish() { if (file != "" && !synopsis) print file ": no comment-based help with .SYNOPSIS" }
