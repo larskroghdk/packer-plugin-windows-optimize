@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/packer-plugin-sdk/packer"
+	"github.com/larskroghdk/packer-plugin-windows-optimize/guest"
 )
 
 // restartConfig selects one optimization that needs a restart.
@@ -59,8 +60,22 @@ func TestRestartWaitsForNewBoot(t *testing.T) {
 		if !r.Reboot.Performed || g.bootTime != 1 {
 			t.Errorf("reboot %+v, guest restarted %d times", r.Reboot, g.bootTime)
 		}
-		if probes < 4 {
-			t.Errorf("%d probes, want the old system, the lost connection, the new boot and the WinRM check", probes)
+		if probes != 4 || g.installs() != 1 {
+			t.Errorf("%d probes, want the old system, the lost connection, the old system and the new boot; scripts installed %d times", probes, g.installs())
+		}
+	})
+}
+
+func TestRestartReinstallsMissingScripts(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := newFakeGuest(t)
+		g.losesFiles = true
+		r, err := provision(t, g, restartConfig("5m"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !r.Reboot.Performed || g.installs() != 2 {
+			t.Errorf("reboot %+v, scripts installed %d times", r.Reboot, g.installs())
 		}
 	})
 }
@@ -162,7 +177,9 @@ func TestHungGuestCallsEndWithContext(t *testing.T) {
 				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 				defer cancel()
 				start := time.Now()
-				err := call(ctx, newRemote(hungTransfers{g, release}, packer.TestUi(t), "test"))
+				r := newRemote(hungTransfers{g, release}, packer.TestUi(t), "test")
+				g.files[r.path(guest.EntryScript)] = nil
+				err := call(ctx, r)
 				if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != time.Minute {
 					t.Errorf("error %v after %s", err, time.Since(start))
 				}

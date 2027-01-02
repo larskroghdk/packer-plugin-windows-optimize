@@ -17,6 +17,19 @@ const (
 	guestErrorPrefix = "ERROR: "
 )
 
+type exitError struct {
+	status  int
+	message string
+}
+
+func (e *exitError) Error() string {
+	text := fmt.Sprintf("command exited with status %d", e.status)
+	if e.message != "" {
+		text += ": " + e.message
+	}
+	return text
+}
+
 type limitedBuffer struct {
 	data []byte
 }
@@ -98,10 +111,7 @@ func (r *remote) exec(ctx context.Context, command string) error {
 			return err
 		}
 		if code := cmd.ExitStatus(); code != 0 {
-			if message := guestError(string(stderr.data)); message != "" {
-				return fmt.Errorf("command exited with status %d: %s", code, message)
-			}
-			return fmt.Errorf("command exited with status %d", code)
+			return &exitError{status: code, message: guestError(string(stderr.data))}
 		}
 		return nil
 	})

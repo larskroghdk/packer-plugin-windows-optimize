@@ -97,7 +97,7 @@ func TestProvisionApplyIsIdempotent(t *testing.T) {
 	if r.Journal.Added == 0 || r.Journal.Entries != r.Journal.Added {
 		t.Errorf("journal after first run: %+v", r.Journal)
 	}
-	if len(r.Connectivity) != 1 || !r.Connectivity[0].Passed {
+	if len(r.Connectivity) != 2 || !r.Connectivity[0].Passed || !r.Connectivity[1].Passed {
 		t.Errorf("connectivity: %+v", r.Connectivity)
 	}
 	if g.facts.Power.ActiveScheme != catalog.SchemeHighPerformance {
@@ -596,5 +596,111 @@ func TestGuestErrorReachesBuildError(t *testing.T) {
 	_, err := provision(t, g, nil)
 	if err == nil || !strings.Contains(err.Error(), "owned by S-1-5-32-545") || strings.Contains(err.Error(), "ScriptBlock") {
 		t.Errorf("error %v, want the guest's message without the stack trace", err)
+	}
+}
+
+func TestProvisionRetryRestarts(t *testing.T) {
+	g := newFakeGuest(t)
+	g.intercept = func(_ context.Context, command string) error {
+		if strings.HasPrefix(command, "shutdown.exe") {
+			return errors.New("access denied")
+		}
+		return nil
+	}
+	cfg := map[string]any{"profile": "custom", "include": []string{"storage.short_names_off"}, "reboot_if_required": true}
+	if _, err := provision(t, g, cfg); err == nil {
+		t.Fatal("a failed restart must fail the build")
+	}
+	g.intercept = nil
+	r, err := provision(t, g, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Reboot.Performed || g.bootTime != 1 || g.count("Apply") != 1 {
+		t.Errorf("retry: reboot %+v, guest restarted %d times, %d applies", r.Reboot, g.bootTime, g.count("Apply"))
+	}
+	r, err = provision(t, g, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Reboot.Required || g.bootTime != 1 {
+		t.Errorf("after the restart: reboot %+v, guest restarted %d times", r.Reboot, g.bootTime)
+	}
+}
+
+func TestProvisionRestartsWhenValueIsAppliedAgain(t *testing.T) {
+	g := newFakeGuest(t)
+	cfg := map[string]any{"profile": "custom", "include": []string{"storage.short_names_off"}}
+	if _, err := provision(t, g, cfg); err != nil {
+		t.Fatal(err)
+	}
+	g.reboot()
+	clear(g.values)
+	if _, err := provision(t, g, cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg["reboot_if_required"] = true
+	r, err := provision(t, g, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Reboot.Performed || r.Journal.Entries != 1 {
+		t.Errorf("reboot %+v, journal %+v", r.Reboot, r.Journal)
+	}
+}
+
+const highPerformanceSleep = "power_setting:" + catalog.SchemeHighPerformance + "/" + catalog.SubgroupSleep + "/" + catalog.SettingStandbyIdle + "/ac"
+
+func TestProvisionKeepsSchemeWithoutSleepProtection(t *testing.T) {
+	g := newFakeGuest(t)
+	g.failApply[highPerformanceSleep] = "access denied"
+	r, err := provision(t, g, map[string]any{"profile": "performance", "categories": []string{"power"}})
+	if err == nil {
+		t.Fatal("a failed sleep setting must fail the build")
+	}
+	if g.facts.Power.ActiveScheme != balancedScheme {
+		t.Errorf("activated %s although it can suspend the guest", g.facts.Power.ActiveScheme)
+	}
+	for _, id := range []string{"power.no_idle_sleep", "power.high_performance_scheme", "power.no_disk_idle"} {
+		if o := optimization(t, r, id); o.Status != string(plan.StatusFailed) {
+			t.Errorf("%s: %s", id, o.Status)
+		}
+	}
+	if o := optimization(t, r, "power.hibernation_off"); o.Status != string(plan.StatusApplied) {
+		t.Errorf("power.hibernation_off does not depend on the scheme: %s", o.Status)
+	}
+}
+
+func TestProvisionKeepsSchemeWhenWinRMRegresses(t *testing.T) {
+	g := newFakeGuest(t)
+	g.breakWinRM = func(w *facts.WinRM) { w.Auth.Basic = false }
+	r, err := provision(t, g, map[string]any{"profile": "performance", "fail_on_error": false})
+	if err == nil || !strings.Contains(err.Error(), "WinRM configuration regressed") {
+		t.Fatalf("error %v", err)
+	}
+	if g.count("Apply") != 1 || g.facts.Power.ActiveScheme != balancedScheme {
+		t.Errorf("%d applies, active scheme %s", g.count("Apply"), g.facts.Power.ActiveScheme)
+	}
+	if r.Summary.Pending != 0 || r.Summary.Applied == 0 {
+		t.Errorf("summary %+v, want the outcome of the first step", r.Summary)
+	}
+}
+
+func TestProvisionFailsSettingsOfInactiveScheme(t *testing.T) {
+	g := newFakeGuest(t)
+	g.ignoreApply["power_scheme:active"] = true
+	cfg := map[string]any{"profile": "performance", "categories": []string{"power"}}
+	r, err := provision(t, g, cfg)
+	if err == nil {
+		t.Fatal("a scheme that was not activated must fail the build")
+	}
+	for _, id := range []string{"power.no_idle_sleep", "power.high_performance_scheme", "power.no_disk_idle"} {
+		if o := optimization(t, r, id); o.Status != string(plan.StatusFailed) {
+			t.Errorf("%s: %s", id, o.Status)
+		}
+	}
+	clear(g.ignoreApply)
+	if _, err := provision(t, g, cfg); err != nil || g.facts.Power.ActiveScheme != catalog.SchemeHighPerformance {
+		t.Errorf("retry: error %v, active scheme %s", err, g.facts.Power.ActiveScheme)
 	}
 }

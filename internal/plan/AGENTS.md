@@ -8,7 +8,8 @@ Selects optimizations, checks applicability, resolves the power scheme, applies 
 - An optimization is all or nothing. Anything that blocks one change (protection, unknown state, a value that can't be restored) skips the whole item through `Item.skip`.
 - A new rule in [protect.go](protect.go) must fail closed when the facts it needs are missing, and needs tests for the protected case, the allowed case and the unknown-state case.
 - Status only becomes `applied` or `restored` in `verifyChange`, after the guest reported success and the re-inspected value matches (I12).
-- `Journal.Record` never overwrites an existing entry. The earliest original wins.
+- `Journal.Record` never overwrites the original of an existing entry. The earliest original wins. It only updates the boot time.
+- Power settings depend on the scheme they are written to. When that scheme doesn't become active, `failSettingsOfInactiveScheme` marks them failed.
 
 ## Footguns
 

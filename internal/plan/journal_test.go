@@ -38,7 +38,7 @@ func TestRecordKeepsEarliestOriginal(t *testing.T) {
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	_, pending := appliedPlan("services.server_consumer")
 	j, _ := ParseJournal(nil)
-	if added := j.Record(pending, now); added != len(pending) {
+	if added := j.Record(pending, now, "boot 1"); added != len(pending) {
 		t.Fatalf("added %d of %d", added, len(pending))
 	}
 	first := j.Entries[0]
@@ -48,7 +48,7 @@ func TestRecordKeepsEarliestOriginal(t *testing.T) {
 
 	later := *pending[0]
 	later.Restore = &catalog.Value{Present: true, Data: catalog.ServiceDisabled}
-	if added := j.Record([]*ChangeItem{&later}, now.Add(time.Hour)); added != 0 {
+	if added := j.Record([]*ChangeItem{&later}, now.Add(time.Hour), "boot 2"); added != 0 {
 		t.Errorf("a known target was recorded again")
 	}
 	if j.Entries[0].Original.Data != catalog.ServiceManual {
@@ -58,7 +58,7 @@ func TestRecordKeepsEarliestOriginal(t *testing.T) {
 	unrestorable := *pending[0]
 	unrestorable.Restore = nil
 	unrestorable.Change.Target.Name = "Other"
-	if added := j.Record([]*ChangeItem{&unrestorable}, now); added != 0 {
+	if added := j.Record([]*ChangeItem{&unrestorable}, now, "boot 1"); added != 0 {
 		t.Error("a change without a restore value was recorded")
 	}
 }
@@ -68,7 +68,7 @@ func TestRecordKeepsEarliestOriginal(t *testing.T) {
 func TestJournalRoundTrip(t *testing.T) {
 	_, pending := appliedPlan("power.no_idle_sleep", "power.high_performance_scheme", "ux.server_manager_at_logon")
 	j, _ := ParseJournal(nil)
-	j.Record(pending, time.Now())
+	j.Record(pending, time.Now(), "boot 1")
 	data, err := json.Marshal(j)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestRollback(t *testing.T) {
 		t.Fatalf("telemetry.ceip_tasks has %d changes, the test expects 4", len(pending))
 	}
 	j, _ := ParseJournal(nil)
-	j.Record(pending, time.Now())
+	j.Record(pending, time.Now(), "boot 1")
 
 	r := NewRollback(j, catalog.All())
 	states := statesFor(r.Changes, func(c *ChangeItem) catalog.Value { return catalog.Value{Present: true, Data: catalog.TaskDisabled} })
@@ -144,7 +144,7 @@ func TestRollback(t *testing.T) {
 func TestRollbackRestoresAbsentRegistryValue(t *testing.T) {
 	_, pending := appliedPlan("ux.server_manager_at_logon")
 	j, _ := ParseJournal(nil)
-	j.Record(pending, time.Now())
+	j.Record(pending, time.Now(), "boot 1")
 	r := NewRollback(j, catalog.All())
 	c := r.Changes[0]
 	if c.Change.Want.Present {
@@ -172,7 +172,7 @@ func TestRollbackRejectsUnknownTargets(t *testing.T) {
 		t.Fatal("power.no_idle_sleep must resolve to a scheme")
 	}
 	j, _ := ParseJournal(nil)
-	j.Record(pending, time.Now())
+	j.Record(pending, time.Now(), "boot 1")
 	winrm := catalog.Target{Kind: catalog.KindService, Name: "WinRM"}
 	j.Entries = append(j.Entries,
 		JournalEntry{ID: winrm.ID(), Target: winrm, Original: catalog.Value{Present: true, Data: "disabled"}},
@@ -230,4 +230,33 @@ func TestRollbackRejectsInvalidOriginals(t *testing.T) {
 			t.Errorf("%s %+v is %s (%s), want valid %v", tt.kind, tt.value, c.Status, c.Reason, tt.valid)
 		}
 	}
+}
+
+func TestOutstandingRestart(t *testing.T) {
+	compliant := func() *Plan {
+		p := Build(catalog.All(), Options{Profile: catalog.ProfileCustom, Include: []string{"storage.short_names_off"}}, server2022, guestFacts(true))
+		p.Evaluate(statesFor(p.Pending(), wanted))
+		return p
+	}
+	_, pending := appliedPlan("storage.short_names_off")
+	j, _ := ParseJournal(nil)
+	check := func(name, bootTime string, want bool) {
+		t.Helper()
+		p := compliant()
+		if !p.NeedsRestartHistory() {
+			t.Fatalf("%s: the compliant optimization needs no restart", name)
+		}
+		p.MarkOutstandingRestarts(j, bootTime)
+		if p.RebootRequired() != want {
+			t.Errorf("%s: RebootRequired() = %v", name, !want)
+		}
+	}
+	check("never applied", "boot 1", false)
+	j.Record(pending, time.Now(), "boot 1")
+	check("same boot", "boot 1", true)
+	check("restarted", "boot 2", false)
+	j.Record(pending, time.Now(), "boot 2")
+	check("applied again", "boot 2", true)
+	j.Entries[0].BootTime = ""
+	check("entry of an older version", "", false)
 }

@@ -22,7 +22,7 @@ import (
 
 const balancedScheme = "381b4222-f694-41f0-9685-ff5bb260df2e"
 
-var actionPattern = regexp.MustCompile(`-Action (\w+) -OutputPath "([^"]+)"(?: -InputPath "([^"]+)")?`)
+var actionPattern = regexp.MustCompile(`-File "([^"]+)" -Action (\w+) -OutputPath "([^"]+)"(?: -InputPath "([^"]+)")?`)
 
 // fakeGuest is an in-memory Windows guest behind a packer.Communicator. It
 // implements the guest actions of Invoke-WindowsOptimize.ps1 over a map of
@@ -48,6 +48,7 @@ type fakeGuest struct {
 	ignoreApply    map[string]bool
 	revertOnReboot map[string]catalog.Value
 	breakWinRM     func(*facts.WinRM)
+	losesFiles     bool
 	restartDelay   time.Duration
 	restartAt      time.Time
 	intercept      func(ctx context.Context, command string) error
@@ -152,7 +153,10 @@ func (g *fakeGuest) run(command string) (int, string) {
 		g.t.Errorf("unexpected guest command: %s", command)
 		return 1, ""
 	}
-	action, output, input := m[1], m[2], m[3]
+	if _, ok := g.files[m[1]]; !ok {
+		return 1, "The argument '" + m[1] + "' to the -File parameter does not exist."
+	}
+	action, output, input := m[2], m[3], m[4]
 	g.actions = append(g.actions, action)
 	result, err := g.action(action, g.files[input])
 	if err != nil {
@@ -173,9 +177,11 @@ func (g *fakeGuest) action(name string, input []byte) (any, error) {
 	}
 	switch name {
 	case "Detect":
-		return g.facts, nil
+		f := g.facts
+		f.OS.BootTime = g.lastBoot()
+		return f, nil
 	case "Probe":
-		probe := facts.Probe{Session: g.facts.Session, BootTime: fmt.Sprintf("2026-01-01T00:%02d:00Z", g.bootTime)}
+		probe := facts.Probe{Session: g.facts.Session, BootTime: g.lastBoot()}
 		if g.facts.WinRM == nil {
 			msg := "access denied"
 			probe.Error = &msg
@@ -261,10 +267,15 @@ func (g *fakeGuest) apply(req []applyRequest) []plan.ApplyResult {
 func (g *fakeGuest) reboot() {
 	g.restartAt = time.Time{}
 	g.bootTime++
+	if g.losesFiles {
+		clear(g.files)
+	}
 	for id, v := range g.revertOnReboot {
 		g.values[id] = v
 	}
 }
+
+func (g *fakeGuest) lastBoot() string { return fmt.Sprintf("2026-01-01T00:%02d:00Z", g.bootTime) }
 
 // Upload stores the uploaded file.
 func (g *fakeGuest) Upload(path string, r io.Reader, _ *os.FileInfo) error {
@@ -307,6 +318,18 @@ func (g *fakeGuest) count(action string) int {
 	n := 0
 	for _, a := range g.actions {
 		if a == action {
+			n++
+		}
+	}
+	return n
+}
+
+func (g *fakeGuest) installs() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	n := 0
+	for _, c := range g.commands {
+		if strings.Contains(c, "[IO.Directory]::CreateDirectory") {
 			n++
 		}
 	}

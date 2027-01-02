@@ -33,8 +33,8 @@ Hard constraints. A change that breaks one of these is wrong even if tests pass.
 - **I9** **Every apply is followed by a new WinRM command and a comparison with the detected WinRM configuration**, and a regression fails the build regardless of `fail_on_error`.
   Enforced by: `run.checkConnectivity`, `facts.WinRMRegressions`; `TestWinRMRegressions`, `TestProvisionDetectsWinRMRegression`.
 
-- **I10** **The plugin never restarts the guest unless `reboot_if_required` is set**, and never suspends it: sleep and hibernate idle timeouts are only ever set to 0.
-  Enforced by: `run.optimize` and `run.rollback`; the sleep rule in `ProtectStatic`; `TestProvisionReboot`.
+- **I10** **The plugin never restarts the guest unless `reboot_if_required` is set**, and never suspends it: sleep and hibernate idle timeouts are only ever set to 0, and another power scheme is activated only when its selected sleep settings are in place.
+  Enforced by: `run.optimize` and `run.rollback`; the sleep rule in `ProtectStatic`; `Plan.ActivationBlocked`; `TestProvisionReboot`, `TestProvisionKeepsSchemeWithoutSleepProtection`.
 
 - **I11** **The plugin runs only over WinRM, in an elevated, 64-bit PowerShell session, on a supported OS.**
   Enforced by: the `ConnType` check in `Provisioner.Provision` and the checks in `run.prepareGuest`; `facts.Classify`; `TestProvisionRefusesUnsafeSessions`, `TestClassifyRejects`.

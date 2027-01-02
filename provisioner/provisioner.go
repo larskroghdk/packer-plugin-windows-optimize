@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,7 +27,10 @@ import (
 
 var Version = "dev"
 
-const cleanupTimeout = 30 * time.Second
+const (
+	cleanupTimeout    = 30 * time.Second
+	connectivityCheck = "new WinRM command "
+)
 
 // errUnknownWinRM stops a run before it changes anything, because the WinRM
 // check after the change would have nothing to compare with.
@@ -205,17 +210,21 @@ func (r *run) optimize(ctx context.Context) error {
 	if r.facts.WinRM == nil {
 		return errUnknownWinRM
 	}
-	if len(pending) > 0 {
-		if err := r.recordJournal(ctx, pending); err != nil {
-			return err
-		}
-		r.ui.Say(fmt.Sprintf("Applying %d changes...", len(pending)))
-		results, after, err := r.applyAndInspect(ctx, pending)
+	if len(pending) > 0 || r.plan.NeedsRestartHistory() {
+		journal, err := r.readJournal(ctx)
 		if err != nil {
-			return err
+			return fmt.Errorf("%w; no changes were made", err)
 		}
-		r.plan.Verify(results, after)
-		if err := r.checkConnectivity(ctx, "after applying optimizations"); err != nil {
+		r.plan.MarkOutstandingRestarts(journal, r.facts.OS.BootTime)
+		if len(pending) > 0 {
+			if err := r.recordJournal(ctx, journal, pending); err != nil {
+				return err
+			}
+		}
+	}
+	if len(pending) > 0 {
+		r.ui.Say(fmt.Sprintf("Applying %d changes...", len(pending)))
+		if err := r.applyPlan(ctx, pending); err != nil {
 			return err
 		}
 	}
@@ -391,15 +400,41 @@ func (r *run) applyAndInspect(ctx context.Context, changes []*plan.ChangeItem) (
 	return results, after, nil
 }
 
-// recordJournal adds the original values of pending to the rollback journal on
-// the guest before anything is changed, so a failure halfway through can
-// still be rolled back.
-func (r *run) recordJournal(ctx context.Context, pending []*plan.ChangeItem) error {
-	journal, err := r.readJournal(ctx)
-	if err != nil {
-		return fmt.Errorf("%w; no changes were made", err)
+func (r *run) applyPlan(ctx context.Context, pending []*plan.ChangeItem) error {
+	results, after := plan.ApplyResults{}, plan.States{}
+	var connectivity error
+	activation := r.plan.SchemeActivation()
+	first := slices.DeleteFunc(slices.Clone(pending), func(c *plan.ChangeItem) bool { return c == activation })
+	if len(first) > 0 {
+		var err error
+		if results, after, err = r.applyAndInspect(ctx, first); err != nil {
+			return err
+		}
+		connectivity = r.checkConnectivity(ctx, "after applying optimizations")
 	}
-	added := journal.Record(pending, time.Now())
+	if activation != nil {
+		blocked := r.plan.ActivationBlocked(results, after)
+		if connectivity != nil {
+			blocked = "not activated, because the WinRM check failed"
+		}
+		if blocked != "" {
+			results[strings.ToLower(activation.ID())] = plan.ApplyResult{ID: activation.ID(), Error: &blocked}
+		} else {
+			activated, active, err := r.applyAndInspect(ctx, []*plan.ChangeItem{activation})
+			if err != nil {
+				return err
+			}
+			maps.Copy(results, activated)
+			maps.Copy(after, active)
+			connectivity = r.checkConnectivity(ctx, "after activating the power scheme")
+		}
+	}
+	r.plan.Verify(results, after)
+	return connectivity
+}
+
+func (r *run) recordJournal(ctx context.Context, journal *plan.Journal, pending []*plan.ChangeItem) error {
+	added := journal.Record(pending, time.Now(), r.facts.OS.BootTime)
 	if err := r.writeJournal(ctx, journal); err != nil {
 		return fmt.Errorf("%w; no changes were made", err)
 	}
@@ -453,12 +488,16 @@ func (r *run) writeJournal(ctx context.Context, journal *plan.Journal) error {
 // configuration with the one found by Detect, recording the outcome as a
 // report check. when describes the moment, for example "after restart".
 func (r *run) checkConnectivity(ctx context.Context, when string) error {
-	name := "new WinRM command " + when
 	probe, err := r.probe(ctx)
 	if err != nil {
-		r.addCheck(name, false, err.Error())
+		r.addCheck(connectivityCheck+when, false, err.Error())
 		return fmt.Errorf("WinRM connectivity check %s failed: %w", when, err)
 	}
+	return r.compareWinRM(when, probe)
+}
+
+func (r *run) compareWinRM(when string, probe *facts.Probe) error {
+	name := connectivityCheck + when
 	if problems := facts.WinRMRegressions(r.facts.WinRM, probe); len(problems) > 0 {
 		detail := strings.Join(problems, "; ")
 		r.addCheck(name, false, detail)

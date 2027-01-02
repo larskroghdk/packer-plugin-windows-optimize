@@ -13,9 +13,18 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.0.2
+    Version : 1.1.0
 #>
 
+
+function Format-WOBootTime {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [object]$OperatingSystem
+    )
+    $OperatingSystem.LastBootUpTime.ToUniversalTime().ToString('o', [Globalization.CultureInfo]::InvariantCulture)
+}
 
 function Get-WOOperatingSystem {
     <#
@@ -55,6 +64,7 @@ function Get-WOOperatingSystem {
         product_type      = [int]$os.ProductType
         architecture      = [string]$env:PROCESSOR_ARCHITECTURE
         is_64bit_process  = [Environment]::Is64BitProcess
+        boot_time         = Format-WOBootTime -OperatingSystem $os
     }
 }
 

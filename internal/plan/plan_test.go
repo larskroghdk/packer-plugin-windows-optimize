@@ -513,3 +513,59 @@ func TestMatchPattern(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsDependOnScheme(t *testing.T) {
+	opts := Options{Profile: catalog.ProfilePerformance, Categories: []catalog.Category{catalog.CategoryPower}}
+	settings := []string{"power.no_idle_sleep", "power.no_disk_idle"}
+	expect := func(p *Plan, want Status) {
+		t.Helper()
+		for _, id := range settings {
+			if it := item(t, p, id); it.Status != want {
+				t.Errorf("%s: %s, want %s", id, it.Status, want)
+			}
+		}
+	}
+
+	p := Build(catalog.All(), opts, server2022, guestFacts(true))
+	states := statesFor(p.Pending(), original)
+	states["power_scheme:active"] = State{ID: "power_scheme:active", Error: str("access denied")}
+	p.Evaluate(states)
+	expect(p, StatusFailed)
+	for _, c := range p.Pending() {
+		if c.Change.Target.Kind == catalog.KindPowerSetting {
+			t.Errorf("%s would be applied to a scheme that is never activated", c.ID())
+		}
+	}
+
+	p = Build(catalog.All(), opts, server2022, guestFacts(true))
+	p.Evaluate(statesFor(p.Pending(), original))
+	pending := p.Pending()
+	p.Verify(okResults(pending), statesFor(pending, wanted))
+	expect(p, StatusApplied)
+	reverted := statesFor(p.Verified(), wanted)
+	reverted["power_scheme:active"] = stateOf("power_scheme:active", catalog.Value{Present: true, Data: balanced})
+	p.Reverify(reverted, "after restart")
+	expect(p, StatusFailed)
+}
+
+func TestActivationBlocked(t *testing.T) {
+	build := func(exclude ...string) (*Plan, []*ChangeItem) {
+		p := Build(catalog.All(), Options{Profile: catalog.ProfilePerformance, Exclude: exclude}, server2022, guestFacts(true))
+		p.Evaluate(statesFor(p.Pending(), original))
+		return p, p.Pending()
+	}
+	p, pending := build()
+	if p.SchemeActivation() == nil {
+		t.Fatal("the plan activates no scheme")
+	}
+	if why := p.ActivationBlocked(okResults(pending), statesFor(pending, wanted)); why != "" {
+		t.Errorf("sleep settings in place: %s", why)
+	}
+	if why := p.ActivationBlocked(okResults(pending), statesFor(pending, original)); why == "" {
+		t.Error("the scheme may be activated with its old sleep timeouts")
+	}
+	p, pending = build("power.no_idle_sleep")
+	if why := p.ActivationBlocked(okResults(pending), statesFor(pending, original)); why != "" {
+		t.Errorf("sleep settings excluded: %s", why)
+	}
+}

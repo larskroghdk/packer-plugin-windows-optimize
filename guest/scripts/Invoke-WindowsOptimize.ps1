@@ -38,7 +38,7 @@
 
 .NOTES
     Author  : Lars Krogh
-    Version : 1.2.0
+    Version : 1.2.1
 #>
 
 [CmdletBinding()]
@@ -400,7 +400,7 @@ switch ($Action) {
         Write-WOResult -Path $OutputPath -Result ([PSCustomObject]@{
                 winrm     = $winrm
                 session   = Get-WOSessionIdentity
-                boot_time = $os.LastBootUpTime.ToUniversalTime().ToString('o', [Globalization.CultureInfo]::InvariantCulture)
+                boot_time = Format-WOBootTime -OperatingSystem $os
                 error     = $failure
             })
     }
