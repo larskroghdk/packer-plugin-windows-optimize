@@ -169,7 +169,7 @@ Describe 'Invoke-WindowsOptimize.ps1' {
         AfterEach {
             $env:ProgramData = $savedProgramData
         }
-        It 'replaces the journal and admits only SYSTEM and Administrators' {
+        It 'replaces the journal, admits only SYSTEM and Administrators, and deletes it' {
             if (-not $elevated) {
                 Set-ItResult -Skipped -Because 'giving the directory to Administrators needs an elevated session'
             }
@@ -184,10 +184,6 @@ Describe 'Invoke-WindowsOptimize.ps1' {
             $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value | Should -Be 'S-1-5-32-544'
             $sids = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]).IdentityReference.Value | Sort-Object
             $sids | Should -Be @('S-1-5-18', 'S-1-5-32-544')
-        }
-        It 'deletes the journal when no source is given' {
-            $null = New-Item -ItemType Directory -Path $directory
-            [IO.File]::WriteAllText($journal, '{}')
             (Invoke-Entry -Action 'WriteJournal' -InputJson '{"source":""}').ExitCode | Should -Be 0
             Test-Path -LiteralPath $journal | Should -BeFalse
         }

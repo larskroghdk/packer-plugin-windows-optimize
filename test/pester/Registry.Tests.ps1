@@ -85,6 +85,10 @@ Describe 'Registry value functions' {
         { Set-WORegistryValue -Root $root -Path $path -Name 'Bad' -Type 'REG_DWORD' -Data '4294967296' } | Should -Throw
         (Get-WORegistryValue -Root $root -Path $path -Name 'Bad').present | Should -BeFalse
     }
+    It 'does not create the key for a REG_DWORD it rejects' {
+        { Set-WORegistryValue -Root $root -Path "$path\Rejected" -Name 'Bad' -Type 'REG_DWORD' -Data '-1' } | Should -Throw
+        $root.OpenSubKey("$path\Rejected") | Should -BeNullOrEmpty
+    }
     It 'rejects registry types it cannot restore' {
         { Set-WORegistryValue -Root $root -Path $path -Name 'Binary' -Type 'REG_BINARY' -Data '00' } | Should -Throw
     }

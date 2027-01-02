@@ -83,10 +83,11 @@ type Rollback struct {
 }
 
 // NewRollback creates a pending rollback change for every journal entry. An
-// entry whose target is not set by any catalog optimization, or whose ID does
-// not match its target, fails without being inspected or applied, so an edited
-// journal cannot make rollback change a target the catalog never changes, such
-// as a WinRM dependency.
+// entry whose target is not set by any catalog optimization, whose ID does not
+// match its target, or whose original value the plugin could not have recorded
+// fails without being inspected or applied, so an edited journal cannot make
+// rollback change a target the catalog never changes, such as a WinRM
+// dependency.
 //
 // Parameters:
 //   - all: The optimization catalog.
@@ -112,6 +113,10 @@ func NewRollback(j *Journal, all []catalog.Optimization) *Rollback {
 			c.Status, c.Reason = ChangeFailed, "the journal entry ID does not match its target; it was not restored"
 		case !known[strings.ToLower(generic.ID())]:
 			c.Status, c.Reason = ChangeFailed, "no catalog optimization changes this target; it was not restored"
+		default:
+			if err := checkRestorable(e.Target.Kind, e.Original); err != nil {
+				c.Status, c.Reason = ChangeFailed, "the journal entry has an invalid original value: "+err.Error()
+			}
 		}
 		r.Changes = append(r.Changes, c)
 	}

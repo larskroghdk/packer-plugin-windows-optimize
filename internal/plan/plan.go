@@ -280,8 +280,8 @@ func evaluateChange(c *ChangeItem, states States) {
 	case NotApplicable:
 		c.Status, c.Reason = ChangeNotApplicable, "the target does not exist on this system"
 	default:
-		restore, err := restoreValue(c.Change.Target.Kind, st)
-		if err != nil {
+		restore := st.Value()
+		if err := checkRestorable(c.Change.Target.Kind, restore); err != nil {
 			c.Status, c.Reason = ChangeSkipped, "not changed because the current value could not be restored: "+err.Error()
 			return
 		}

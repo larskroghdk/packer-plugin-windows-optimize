@@ -75,6 +75,7 @@ A value the plugin can't write back (a registry value of another type, a boot or
 
 `%ProgramData%\packer-plugin-windows-optimize\journal.json` holds one entry per target the plugin has changed: the target, the original value, the optimization, whether it needs a restart, and when it was recorded.
 
+- The journal is replaced with `File.Replace`, which keeps the old file when it fails. `Move-Item -Force` deletes the old file first.
 - Entries are added **before** the apply step. If the build dies halfway, the journal already covers everything that may have changed.
 - A target that is already in the journal keeps its entry. The journal always holds the value from before the **first** run that changed it, so running several builds or profiles in a row still rolls back to the original state.
 - `rollback = true` inspects each entry, restores the ones that differ, verifies them, and writes back only the entries that failed. A fully restored journal is deleted.
