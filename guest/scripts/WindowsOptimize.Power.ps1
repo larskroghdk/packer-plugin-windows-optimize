@@ -20,15 +20,6 @@
 
 
 function Initialize-WOPowerApi {
-    <#
-    .SYNOPSIS
-        Loads the powrprof.dll declarations once per process.
-
-    .DESCRIPTION
-        Compiles a small P/Invoke class for PowerEnumerate, PowerGetActiveScheme,
-        PowerSetActiveScheme and the AC and DC value index functions. Compiling takes a
-        moment, so the other power functions call this only when they need the API.
-    #>
     [CmdletBinding()]
     param()
     if ($null -ne ('WindowsOptimize.PowerApi' -as [type])) {
@@ -55,17 +46,6 @@ public static extern IntPtr LocalFree(IntPtr hMem);
 }
 
 function Get-WOPowerSchemeList {
-    <#
-    .SYNOPSIS
-        Lists the GUIDs of the installed power schemes.
-
-    .DESCRIPTION
-        Enumerates schemes with PowerEnumerate and ACCESS_SCHEME. GUIDs are returned in lower
-        case, the form the plugin compares.
-
-    .OUTPUTS
-        System.String[]
-    #>
     [CmdletBinding()]
     [OutputType([string[]])]
     param()
@@ -89,17 +69,6 @@ function Get-WOPowerSchemeList {
 }
 
 function Get-WOActivePowerScheme {
-    <#
-    .SYNOPSIS
-        Returns the GUID of the active power scheme.
-
-    .DESCRIPTION
-        Calls PowerGetActiveScheme and frees the buffer it allocates. The GUID is returned in
-        lower case.
-
-    .OUTPUTS
-        System.String
-    #>
     [CmdletBinding()]
     [OutputType([string])]
     param()
@@ -118,17 +87,6 @@ function Get-WOActivePowerScheme {
 }
 
 function Set-WOActivePowerScheme {
-    <#
-    .SYNOPSIS
-        Activates a power scheme.
-
-    .DESCRIPTION
-        Calls PowerSetActiveScheme. Activating the scheme that is already active is also how
-        changed value indexes of that scheme take effect.
-
-    .PARAMETER Scheme
-        The scheme GUID.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -142,29 +100,6 @@ function Set-WOActivePowerScheme {
 }
 
 function Get-WOPowerSettingIndex {
-    <#
-    .SYNOPSIS
-        Reads the AC or DC value index of a power setting in a scheme.
-
-    .DESCRIPTION
-        Returns the index as a decimal string. A scheme or setting that does not exist
-        (ERROR_FILE_NOT_FOUND) is reported as absent. Any other error throws.
-
-    .PARAMETER Scheme
-        The scheme GUID.
-
-    .PARAMETER Subgroup
-        The subgroup GUID.
-
-    .PARAMETER Setting
-        The setting GUID.
-
-    .PARAMETER PowerSource
-        ac or dc.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with present, type and data.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -195,29 +130,6 @@ function Get-WOPowerSettingIndex {
 }
 
 function Set-WOPowerSettingIndex {
-    <#
-    .SYNOPSIS
-        Writes the AC or DC value index of a power setting in a scheme.
-
-    .DESCRIPTION
-        The new index is stored in the scheme at once. When the scheme is active, it takes
-        effect after the scheme is activated again with Set-WOActivePowerScheme.
-
-    .PARAMETER Scheme
-        The scheme GUID.
-
-    .PARAMETER Subgroup
-        The subgroup GUID.
-
-    .PARAMETER Setting
-        The setting GUID.
-
-    .PARAMETER PowerSource
-        ac or dc.
-
-    .PARAMETER Index
-        The value index, for timeouts the number of seconds, 0 meaning never.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -245,21 +157,6 @@ function Set-WOPowerSettingIndex {
 }
 
 function Get-WOHibernation {
-    <#
-    .SYNOPSIS
-        Reads whether hibernation is enabled.
-
-    .DESCRIPTION
-        Reads HibernateEnabled under SYSTEM\CurrentControlSet\Control\Power, and
-        HibernateEnabledDefault when Windows has not written HibernateEnabled yet. When
-        neither value exists the state is reported as absent.
-
-    .PARAMETER Root
-        The open root key, normally from Get-WORegistryRoot.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with present, type and data.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -276,18 +173,6 @@ function Get-WOHibernation {
 }
 
 function Set-WOHibernation {
-    <#
-    .SYNOPSIS
-        Turns hibernation on or off.
-
-    .DESCRIPTION
-        Runs powercfg.exe /hibernate on or off. Turning it off also deletes hiberfil.sys and
-        turns off Fast Startup. Throws when powercfg.exe fails, for example when the
-        hypervisor does not expose the sleep states that hibernation needs.
-
-    .PARAMETER State
-        enabled or disabled.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]

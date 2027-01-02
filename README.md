@@ -81,13 +81,4 @@ The communicator must be `winrm` with an elevated administrator session. All opt
 
 ## Development
 
-Requires Go 1.26, `staticcheck`, Packer, `pwsh` with PSScriptAnalyzer, and Windows PowerShell 5.1 with Pester for the guest-script tests.
-
-```sh
-make check      # lint, typecheck, Go and Pester tests
-make catalog    # regenerate docs/catalog.md from internal/catalog
-make generate   # regenerate provisioner/config.hcl2spec.go
-make build      # build the plugin binary
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Agent guidance and hard constraints: [AGENTS.md](AGENTS.md) and [INVARIANTS.md](INVARIANTS.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, the checks and the rules for changes.

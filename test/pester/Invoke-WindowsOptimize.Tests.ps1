@@ -25,24 +25,6 @@ Describe 'Invoke-WindowsOptimize.ps1' {
         $script:entry = Join-Path -Path $PSScriptRoot -ChildPath '..\..\guest\scripts\Invoke-WindowsOptimize.ps1'
         $script:shell = (Get-Process -Id $PID).Path
         function Invoke-Entry {
-            <#
-            .SYNOPSIS
-                Runs Invoke-WindowsOptimize.ps1 in a child process, as the plugin does.
-
-            .DESCRIPTION
-                Writes the input as JSON to the test drive and runs the entry script with -File
-                in the same PowerShell edition as the test. Returns the exit code, the stderr
-                text and the raw bytes of the output file.
-
-            .PARAMETER Action
-                The guest action to run.
-
-            .PARAMETER InputJson
-                The request as JSON text. When omitted, no -InputPath is passed.
-
-            .OUTPUTS
-                System.Management.Automation.PSCustomObject with ExitCode, StdErr and Bytes.
-            #>
             param (
                 [string]$Action,
                 [string]$InputJson
@@ -64,20 +46,6 @@ Describe 'Invoke-WindowsOptimize.ps1' {
             }
         }
         function ConvertFrom-EntryOutput {
-            <#
-            .SYNOPSIS
-                Decodes the output bytes of an action.
-
-            .DESCRIPTION
-                Fails the test when the bytes start with a UTF-8 byte order mark, which the Go
-                decoder does not expect, and returns the parsed JSON otherwise.
-
-            .PARAMETER Bytes
-                The raw output file contents.
-
-            .OUTPUTS
-                System.Management.Automation.PSCustomObject
-            #>
             param (
                 [byte[]]$Bytes
             )

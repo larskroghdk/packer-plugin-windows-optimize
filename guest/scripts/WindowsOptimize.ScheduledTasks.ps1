@@ -19,25 +19,6 @@
 
 
 function Get-WOScheduledTaskState {
-    <#
-    .SYNOPSIS
-        Reads whether a scheduled task is enabled.
-
-    .DESCRIPTION
-        Returns data 'enabled' or 'disabled' from the task settings, because the task state is
-        Running while an instance of a disabled task runs. A task that does not exist is
-        reported as absent. Any other error is thrown, so an unreadable task is never
-        mistaken for a missing one.
-
-    .PARAMETER TaskPath
-        The task folder, starting and ending with a backslash.
-
-    .PARAMETER TaskName
-        The task name.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with present, type and data.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -61,24 +42,6 @@ function Get-WOScheduledTaskState {
 }
 
 function Set-WOScheduledTaskState {
-    <#
-    .SYNOPSIS
-        Enables or disables a scheduled task.
-
-    .DESCRIPTION
-        Calls Enable-ScheduledTask or Disable-ScheduledTask. A running instance is not
-        stopped. Throws when the task does not exist or access is denied, which is the case
-        for some tasks owned by TrustedInstaller.
-
-    .PARAMETER TaskPath
-        The task folder, starting and ending with a backslash.
-
-    .PARAMETER TaskName
-        The task name.
-
-    .PARAMETER State
-        enabled or disabled.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]

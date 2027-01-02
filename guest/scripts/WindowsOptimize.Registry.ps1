@@ -19,21 +19,6 @@
 
 
 function Get-WORegistryRoot {
-    <#
-    .SYNOPSIS
-        Opens the 64-bit view of HKEY_LOCAL_MACHINE.
-
-    .DESCRIPTION
-        Returns HKLM opened with RegistryView.Registry64, so reads and writes never land in
-        the WOW6432Node redirected view. The caller must dispose the key.
-
-    .EXAMPLE
-        $root = Get-WORegistryRoot
-        try { Get-WORegistryValue -Root $root -Path 'SOFTWARE\Policies' -Name 'Example' } finally { $root.Dispose() }
-
-    .OUTPUTS
-        Microsoft.Win32.RegistryKey
-    #>
     [CmdletBinding()]
     [OutputType([Microsoft.Win32.RegistryKey])]
     param()
@@ -41,20 +26,6 @@ function Get-WORegistryRoot {
 }
 
 function ConvertTo-WOUInt32 {
-    <#
-    .SYNOPSIS
-        Reinterprets a signed 32-bit registry DWORD as unsigned.
-
-    .DESCRIPTION
-        RegistryKey.GetValue returns REG_DWORD data as Int32, so values above 2147483647 come back negative.
-        This keeps the bit pattern and returns the unsigned value that the plugin uses.
-
-    .PARAMETER Value
-        The Int32 value read from the registry.
-
-    .OUTPUTS
-        System.UInt32
-    #>
     [CmdletBinding()]
     [OutputType([uint32])]
     param(
@@ -65,20 +36,6 @@ function ConvertTo-WOUInt32 {
 }
 
 function ConvertTo-WOInt32 {
-    <#
-    .SYNOPSIS
-        Reinterprets an unsigned DWORD as the signed value .NET writes to the registry.
-
-    .DESCRIPTION
-        The reverse of ConvertTo-WOUInt32. RegistryKey.SetValue takes DWORD data as Int32,
-        so catalog values above 2147483647 have to be passed as their signed equivalent.
-
-    .PARAMETER Value
-        The unsigned DWORD value from the catalog.
-
-    .OUTPUTS
-        System.Int32
-    #>
     [CmdletBinding()]
     [OutputType([int32])]
     param(
@@ -89,27 +46,6 @@ function ConvertTo-WOInt32 {
 }
 
 function Get-WORegistryValue {
-    <#
-    .SYNOPSIS
-        Reads one registry value below a root key.
-
-    .DESCRIPTION
-        Returns present = $false when the key or the value does not exist. Otherwise returns
-        the registry type name (REG_DWORD, REG_SZ, ...) and the data as a string. DWORDs are
-        returned as unsigned decimal, and environment variables are not expanded.
-
-    .PARAMETER Root
-        The open root key, normally from Get-WORegistryRoot.
-
-    .PARAMETER Path
-        The subkey path below the root, without a hive prefix.
-
-    .PARAMETER Name
-        The value name. An empty string reads the key's default value.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with present, type and data.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -158,29 +94,6 @@ function Get-WORegistryValue {
 }
 
 function Set-WORegistryValue {
-    <#
-    .SYNOPSIS
-        Writes a REG_DWORD or REG_SZ value, creating the key if needed.
-
-    .DESCRIPTION
-        REG_DWORD data must be an unsigned decimal string. Anything else, including a negative
-        number, throws before the registry is touched.
-
-    .PARAMETER Root
-        The open root key, normally from Get-WORegistryRoot.
-
-    .PARAMETER Path
-        The subkey path below the root, without a hive prefix.
-
-    .PARAMETER Name
-        The value name.
-
-    .PARAMETER Type
-        REG_DWORD or REG_SZ.
-
-    .PARAMETER Data
-        The value data as a string.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -220,23 +133,6 @@ function Set-WORegistryValue {
 }
 
 function Remove-WORegistryValue {
-    <#
-    .SYNOPSIS
-        Deletes a registry value if it exists.
-
-    .DESCRIPTION
-        Does nothing when the key or the value is already absent. The key itself is left in
-        place.
-
-    .PARAMETER Root
-        The open root key, normally from Get-WORegistryRoot.
-
-    .PARAMETER Path
-        The subkey path below the root, without a hive prefix.
-
-    .PARAMETER Name
-        The value name to delete.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]

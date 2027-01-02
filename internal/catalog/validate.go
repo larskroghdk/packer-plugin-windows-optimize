@@ -47,7 +47,6 @@ func Validate(all []Optimization) error {
 	return errors.Join(errs...)
 }
 
-// validateOptimization checks one optimization on its own.
 func validateOptimization(o Optimization) []error {
 	var errs []error
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
@@ -112,8 +111,6 @@ func validateOptimization(o Optimization) []error {
 	return errs
 }
 
-// validateChange checks that a change's target and value are well formed for
-// its kind.
 func validateChange(c Change) error {
 	t, v := c.Target, c.Want
 	if !v.Present {
@@ -174,9 +171,6 @@ func validateChange(c Change) error {
 	return nil
 }
 
-// checkSharedTargets reports targets that two optimizations set while both can
-// apply to the same system. Such a pair would fight over the value and make
-// rollback ambiguous.
 func checkSharedTargets(all []Optimization) []error {
 	var errs []error
 	for i, a := range all {
@@ -196,7 +190,6 @@ func checkSharedTargets(all []Optimization) []error {
 	return errs
 }
 
-// overlap reports whether some system satisfies both applicability rules.
 func overlap(a, b Applicability) bool {
 	installations := slices.ContainsFunc(a.Installations, func(i facts.Installation) bool { return slices.Contains(b.Installations, i) })
 	if !installations {

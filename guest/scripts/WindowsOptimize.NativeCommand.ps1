@@ -18,25 +18,6 @@
 
 
 function Invoke-WONativeCommand {
-    <#
-    .SYNOPSIS
-        Runs an external program and captures its exit code and combined output.
-
-    .DESCRIPTION
-        Sets ErrorActionPreference to Continue for the call. Without this, Windows
-        PowerShell 5.1 turns the first line the program writes to stderr into a terminating
-        error, and the exit code is lost. stdout and stderr are merged into one string with
-        blank lines removed. The caller decides which exit codes count as failures.
-
-    .PARAMETER FilePath
-        Full path of the program.
-
-    .PARAMETER ArgumentList
-        Arguments passed to the program, one per element.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with ExitCode and Output.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]

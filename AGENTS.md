@@ -60,4 +60,4 @@ Task procedures live in `.agents/skills/<name>/SKILL.md`. Read only the one that
 - [support-windows-release](.agents/skills/support-windows-release/SKILL.md): make a new Windows release a known, checked release.
 - [release-plugin](.agents/skills/release-plugin/SKILL.md): CI, packaging and authorized signed releases.
 
-Activating a skill grants no authority to publish or to operate on a guest. [docs/agent-guidance.md](docs/agent-guidance.md) explains how each tool finds these files.
+Activating a skill grants no authority to publish or to operate on a guest.

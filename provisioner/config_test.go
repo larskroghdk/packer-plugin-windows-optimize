@@ -9,14 +9,12 @@ import (
 	"github.com/larskroghdk/packer-plugin-windows-optimize/internal/catalog"
 )
 
-// prepareConfig runs Config.prepare on raw against the embedded catalog.
 func prepareConfig(raw map[string]any) (Config, error) {
 	var c Config
 	err := c.prepare(catalog.All(), raw)
 	return c, err
 }
 
-// TestConfigDefaults checks the defaults of an empty configuration.
 func TestConfigDefaults(t *testing.T) {
 	c, err := prepareConfig(map[string]any{"packer_build_name": "hyperv.server 2022"})
 	if err != nil {
@@ -40,7 +38,6 @@ func TestConfigDefaults(t *testing.T) {
 	}
 }
 
-// TestConfigOptions checks the conversion to plan options.
 func TestConfigOptions(t *testing.T) {
 	c, err := prepareConfig(map[string]any{
 		"profile":    "performance",
@@ -57,8 +54,6 @@ func TestConfigOptions(t *testing.T) {
 	}
 }
 
-// TestConfigRejects checks that invalid configurations fail Prepare with a
-// message naming the option.
 func TestConfigRejects(t *testing.T) {
 	tests := map[string]struct {
 		raw  map[string]any
@@ -84,8 +79,6 @@ func TestConfigRejects(t *testing.T) {
 	}
 }
 
-// TestConfigRollback checks that rollback needs no profile and keeps the
-// profile empty in the report.
 func TestConfigRollback(t *testing.T) {
 	c, err := prepareConfig(map[string]any{"rollback": true, "dry_run": true})
 	if err != nil {
@@ -96,7 +89,6 @@ func TestConfigRollback(t *testing.T) {
 	}
 }
 
-// TestConfigSpec checks that the generated HCL2 spec covers every option.
 func TestConfigSpec(t *testing.T) {
 	spec := new(Provisioner).ConfigSpec()
 	for _, field := range reflect.VisibleFields(reflect.TypeFor[Config]()) {

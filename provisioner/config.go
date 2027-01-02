@@ -36,10 +36,6 @@ type Config struct {
 	ctx                 interpolate.Context
 }
 
-// prepare decodes and interpolates the raw configuration, applies defaults and
-// validates every option against the catalog. Include and exclude patterns
-// that select no optimization are errors, so a typo cannot silently change
-// what is applied.
 func (c *Config) prepare(all []catalog.Optimization, raws ...any) error {
 	err := config.Decode(c, &config.DecodeOpts{
 		PluginType:         "windows-optimize",
@@ -104,7 +100,6 @@ func (c *Config) prepare(all []catalog.Optimization, raws ...any) error {
 	return errs
 }
 
-// options converts the configuration to plan selection options.
 func (c *Config) options() plan.Options {
 	opts := plan.Options{Profile: catalog.Profile(c.Profile), Include: c.Include, Exclude: c.Exclude}
 	for _, name := range c.Categories {
@@ -113,17 +108,12 @@ func (c *Config) options() plan.Options {
 	return opts
 }
 
-// failOnError reports whether failed optimizations fail the build. It is true
-// unless fail_on_error is explicitly false.
 func (c *Config) failOnError() bool { return !c.FailOnError.False() }
 
-// matchesAny reports whether pattern matches the ID of any optimization.
 func matchesAny(all []catalog.Optimization, pattern string) bool {
 	return slices.ContainsFunc(all, func(o catalog.Optimization) bool { return plan.MatchPattern(pattern, o.ID) })
 }
 
-// categoryList returns the valid categories as a quoted, comma-separated list
-// for error messages.
 func categoryList() string {
 	out := make([]string, len(catalog.Categories))
 	for i, c := range catalog.Categories {
@@ -132,8 +122,6 @@ func categoryList() string {
 	return strings.Join(out, ", ")
 }
 
-// sanitizeFileName replaces every character other than ASCII letters, digits,
-// '-', '_' and '.' with '_'.
 func sanitizeFileName(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {

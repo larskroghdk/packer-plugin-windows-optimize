@@ -27,18 +27,6 @@ function Format-WOBootTime {
 }
 
 function Get-WOOperatingSystem {
-    <#
-    .SYNOPSIS
-        Collects the Windows version, edition and installation type.
-
-    .DESCRIPTION
-        Combines the CurrentVersion registry key with Win32_OperatingSystem. Values missing
-        from the registry are returned as null or 0, so the plugin can reject an unknown
-        release instead of guessing.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject
-    #>
     [CmdletBinding()]
     param()
     $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
@@ -69,18 +57,6 @@ function Get-WOOperatingSystem {
 }
 
 function Get-WOSessionIdentity {
-    <#
-    .SYNOPSIS
-        Describes the account and elevation of the current WinRM session.
-
-    .DESCRIPTION
-        Returns the user name and whether the token holds the Administrators group. The
-        plugin refuses to run without elevation and checks after every change that the
-        session is still elevated.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject
-    #>
     [CmdletBinding()]
     param()
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
@@ -97,21 +73,6 @@ function Get-WOSessionIdentity {
 }
 
 function ConvertTo-WOBoolean {
-    <#
-    .SYNOPSIS
-        Converts a WSMan provider value to a Boolean.
-
-    .DESCRIPTION
-        The WSMan: drive reports settings as the strings 'true' and 'false'. Only 'true'
-        (case-insensitive) converts to $true. Anything else, including an empty string,
-        converts to $false.
-
-    .PARAMETER Value
-        The string value read from the WSMan: drive.
-
-    .OUTPUTS
-        System.Boolean
-    #>
     [CmdletBinding()]
     [OutputType([bool])]
     param(
@@ -124,21 +85,6 @@ function ConvertTo-WOBoolean {
 }
 
 function Get-WOServiceDependency {
-    <#
-    .SYNOPSIS
-        Lists every service and driver a service depends on, directly or indirectly.
-
-    .DESCRIPTION
-        Walks ServicesDependedOn breadth-first and returns each service name once, sorted.
-        The plugin never changes the start type of a service in this list, so a service whose
-        dependencies cannot be read is an error.
-
-    .PARAMETER Name
-        The service whose dependencies are listed.
-
-    .OUTPUTS
-        System.String[]
-    #>
     [CmdletBinding()]
     [OutputType([string[]])]
     param(
@@ -164,18 +110,6 @@ function Get-WOServiceDependency {
 }
 
 function Get-WOWinRMConfiguration {
-    <#
-    .SYNOPSIS
-        Reads the WinRM service, listener and authentication configuration.
-
-    .DESCRIPTION
-        Returns the service state, the services WinRM depends on, every listener, whether
-        unencrypted traffic is allowed and which authentication methods are enabled. The
-        plugin compares this before and after changes to confirm that WinRM did not regress.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject
-    #>
     [CmdletBinding()]
     param()
     $service = Get-Service -Name WinRM -ErrorAction Stop
@@ -212,17 +146,6 @@ function Get-WOWinRMConfiguration {
 }
 
 function Get-WOPowerConfiguration {
-    <#
-    .SYNOPSIS
-        Reads the active power scheme and the installed schemes.
-
-    .DESCRIPTION
-        The plugin uses the result to decide which scheme power settings are written to and
-        whether the High performance scheme can be activated.
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject
-    #>
     [CmdletBinding()]
     param()
     [PSCustomObject]@{
@@ -232,22 +155,6 @@ function Get-WOPowerConfiguration {
 }
 
 function Get-WOSystemFact {
-    <#
-    .SYNOPSIS
-        Collects all guest facts for the Detect action.
-
-    .DESCRIPTION
-        Gathers the operating system, the session, WinRM and power facts. When WinRM or power
-        detection fails, that part is null and the error is added to the errors list, so the
-        plugin treats it as unknown and fails closed. Operating system and session failures
-        stop the action.
-
-    .EXAMPLE
-        Write-WOResult -Path $OutputPath -Result (Get-WOSystemFact)
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject
-    #>
     [CmdletBinding()]
     param()
     $errors = New-Object System.Collections.Generic.List[string]

@@ -28,6 +28,18 @@ Local hooks are a safety net, not a security boundary: `--no-verify` or an edite
 
 The checks run code from the change. Let CI run first on a contributor's pull request before you commit or review it locally.
 
+## Instruction files
+
+Each rule has one home. Link to it instead of copying it into a skill or a tool-specific file.
+
+| File | Holds | Read by |
+| --- | --- | --- |
+| `AGENTS.md`, also in subfolders | How to work here | Codex directly, Claude Code through `CLAUDE.md`, Copilot through a link |
+| `INVARIANTS.md` | Hard constraints | Everyone, through `AGENTS.md` or `CLAUDE.md` |
+| `.agents/skills` | Procedures for single tasks | Codex as skills, others as files |
+| `CLAUDE.md`, `.claude` | Claude Code notes, `/review`, a reviewer subagent, denied commands | Claude Code |
+| `.github/copilot-instructions.md`, `.github/instructions` | A link to `AGENTS.md`, workflow rules | GitHub Copilot |
+
 ## Changing the gate
 
 `make test-ai` tests the gate with real commits in a throwaway repository and a fake Codex. The hook and CI run these tests only when the tooling changes.

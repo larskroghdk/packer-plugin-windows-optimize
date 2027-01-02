@@ -24,14 +24,6 @@ const balancedScheme = "381b4222-f694-41f0-9685-ff5bb260df2e"
 
 var actionPattern = regexp.MustCompile(`-File "([^"]+)" -Action (\w+) -OutputPath "([^"]+)"(?: -InputPath "([^"]+)")?`)
 
-// fakeGuest is an in-memory Windows guest behind a packer.Communicator. It
-// implements the guest actions of Invoke-WindowsOptimize.ps1 over a map of
-// target values, and fails the test when the plugin sends a change that
-// breaks the plugin's own safety rules.
-//
-// revertOnReboot holds the values a restart puts back. restartDelay is how long
-// the old system keeps answering after the restart command. intercept runs
-// before each command, and an error from it is returned as a lost connection.
 type fakeGuest struct {
 	t        *testing.T
 	mu       sync.Mutex
@@ -54,9 +46,6 @@ type fakeGuest struct {
 	intercept      func(ctx context.Context, command string) error
 }
 
-// newFakeGuest returns a Windows Server 2022 Desktop Experience guest with
-// both power schemes installed, Balanced active, and every target in its
-// Windows default state.
 func newFakeGuest(t *testing.T) *fakeGuest {
 	return &fakeGuest{
 		t:     t,
@@ -84,8 +73,6 @@ func newFakeGuest(t *testing.T) *fakeGuest {
 	}
 }
 
-// value returns the current value of target, or the Windows default for its
-// kind when it was never set.
 func (g *fakeGuest) value(target catalog.Target) catalog.Value {
 	if target.Kind == catalog.KindPowerScheme {
 		return catalog.Value{Present: true, Data: g.facts.Power.ActiveScheme}
@@ -106,7 +93,6 @@ func (g *fakeGuest) value(target catalog.Target) catalog.Value {
 	return catalog.Value{}
 }
 
-// set stores v as the value of target.
 func (g *fakeGuest) set(target catalog.Target, v catalog.Value) {
 	if target.Kind == catalog.KindPowerScheme {
 		g.facts.Power.ActiveScheme = v.Data
@@ -115,7 +101,6 @@ func (g *fakeGuest) set(target catalog.Target, v catalog.Value) {
 	g.values[strings.ToLower(target.ID())] = v
 }
 
-// Start runs cmd against the fake guest and reports its exit status.
 func (g *fakeGuest) Start(ctx context.Context, cmd *packer.RemoteCmd) error {
 	if g.intercept != nil {
 		if err := g.intercept(ctx, cmd.Command); err != nil {
@@ -136,7 +121,6 @@ func (g *fakeGuest) Start(ctx context.Context, cmd *packer.RemoteCmd) error {
 	return nil
 }
 
-// run executes one command line and returns its exit status and stderr.
 func (g *fakeGuest) run(command string) (int, string) {
 	if !g.restartAt.IsZero() && !time.Now().Before(g.restartAt) {
 		g.reboot()
@@ -170,7 +154,6 @@ func (g *fakeGuest) run(command string) (int, string) {
 	return 0, ""
 }
 
-// action runs one guest action on its decoded input.
 func (g *fakeGuest) action(name string, input []byte) (any, error) {
 	if msg, ok := g.failAction[name]; ok {
 		return nil, errors.New(msg)
@@ -225,9 +208,6 @@ func (g *fakeGuest) action(name string, input []byte) (any, error) {
 	return nil, fmt.Errorf("unknown action %s", name)
 }
 
-// apply sets each requested target, after checking the plugin's safety rules:
-// no protected or WinRM-dependency target, and every target already in the
-// rollback journal.
 func (g *fakeGuest) apply(req []applyRequest) []plan.ApplyResult {
 	journal, err := plan.ParseJournal(g.journal)
 	if err != nil {
@@ -263,7 +243,6 @@ func (g *fakeGuest) apply(req []applyRequest) []plan.ApplyResult {
 	return out
 }
 
-// reboot advances the boot time and puts back the values in revertOnReboot.
 func (g *fakeGuest) reboot() {
 	g.restartAt = time.Time{}
 	g.bootTime++
@@ -277,7 +256,6 @@ func (g *fakeGuest) reboot() {
 
 func (g *fakeGuest) lastBoot() string { return fmt.Sprintf("2026-01-01T00:%02d:00Z", g.bootTime) }
 
-// Upload stores the uploaded file.
 func (g *fakeGuest) Upload(path string, r io.Reader, _ *os.FileInfo) error {
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -289,7 +267,6 @@ func (g *fakeGuest) Upload(path string, r io.Reader, _ *os.FileInfo) error {
 	return nil
 }
 
-// Download writes a stored file to w.
 func (g *fakeGuest) Download(path string, w io.Writer) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -301,17 +278,14 @@ func (g *fakeGuest) Download(path string, w io.Writer) error {
 	return err
 }
 
-// UploadDir is not used by the plugin.
 func (g *fakeGuest) UploadDir(string, string, []string) error {
 	return fmt.Errorf("UploadDir is not supported")
 }
 
-// DownloadDir is not used by the plugin.
 func (g *fakeGuest) DownloadDir(string, string, []string) error {
 	return fmt.Errorf("DownloadDir is not supported")
 }
 
-// count returns how often the plugin ran action.
 func (g *fakeGuest) count(action string) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -336,7 +310,6 @@ func (g *fakeGuest) installs() int {
 	return n
 }
 
-// ran reports whether a command starting with prefix was run.
 func (g *fakeGuest) ran(prefix string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -348,7 +321,6 @@ func (g *fakeGuest) ran(prefix string) bool {
 	return false
 }
 
-// toState converts a value to the guest's Inspect state.
 func toState(id string, v catalog.Value) plan.State {
 	st := plan.State{ID: id, Present: v.Present}
 	if v.Type != "" {

@@ -9,11 +9,6 @@ import (
 	"testing"
 )
 
-// TestPrivateDirectoryScript runs the working directory script under Windows
-// PowerShell twice and checks that the directory admits only SYSTEM and
-// Administrators, and that a directory the current user owns is accepted on
-// the second run. PSModulePath is cleared so that a PowerShell 7 parent shell
-// cannot load its modules into Windows PowerShell.
 func TestPrivateDirectoryScript(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("requires Windows PowerShell")

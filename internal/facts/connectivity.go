@@ -84,8 +84,6 @@ func WinRMRegressions(before *WinRM, after *Probe) []string {
 	return out
 }
 
-// hasListener reports whether listeners contains an enabled listener with the
-// transport, address and port of want.
 func hasListener(listeners []Listener, want Listener) bool {
 	for _, l := range listeners {
 		if strings.EqualFold(l.Transport, want.Transport) && strings.EqualFold(l.Address, want.Address) && l.Port == want.Port && l.Enabled {

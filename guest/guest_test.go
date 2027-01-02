@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// TestScriptsAreComplete checks that the entry script is embedded, that every
-// part it dot-sources is embedded, and that every embedded part is loaded.
 func TestScriptsAreComplete(t *testing.T) {
 	scripts, err := Scripts()
 	if err != nil {
@@ -37,9 +35,6 @@ func TestScriptsAreComplete(t *testing.T) {
 	}
 }
 
-// TestScriptsAreWindowsPowerShellSafe checks the properties Windows PowerShell
-// 5.1 needs: CRLF line endings, no byte order mark issues from non-ASCII text,
-// and the version requirement on the first line.
 func TestScriptsAreWindowsPowerShellSafe(t *testing.T) {
 	scripts, err := Scripts()
 	if err != nil {

@@ -137,15 +137,12 @@ func Compare(c catalog.Change, st State) Comparison {
 	return Mismatch
 }
 
-// compareNumbers compares two unsigned 32-bit decimals. Anything that does not
-// parse is a Mismatch.
 func compareNumbers(want, got string) Comparison {
 	w, err1 := strconv.ParseUint(want, 10, 32)
 	g, err2 := strconv.ParseUint(got, 10, 32)
 	return matchIf(err1 == nil && err2 == nil && w == g)
 }
 
-// matchIf returns Match when ok and Mismatch otherwise.
 func matchIf(ok bool) Comparison {
 	if ok {
 		return Match
@@ -188,7 +185,6 @@ func isUint32(s string) bool {
 	return err == nil
 }
 
-// deref returns the string s points to, or "" for nil.
 func deref(s *string) string {
 	if s == nil {
 		return ""

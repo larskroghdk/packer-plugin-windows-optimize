@@ -53,7 +53,6 @@ var categoryTitles = map[catalog.Category]string{
 	catalog.CategoryDiagnostics:    "Diagnostics",
 }
 
-// main generates the catalog document and writes or checks it.
 func main() {
 	check := flag.Bool("check", false, "fail when the file is out of date instead of writing it")
 	out := flag.String("o", "docs/catalog.md", "output file")
@@ -78,7 +77,6 @@ func main() {
 	}
 }
 
-// render returns the Markdown document for the catalog.
 func render(all []catalog.Optimization) []byte {
 	var b bytes.Buffer
 	p := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
@@ -137,7 +135,6 @@ func render(all []catalog.Optimization) []byte {
 	return b.Bytes()
 }
 
-// section writes the documentation of one optimization.
 func section(b *bytes.Buffer, o catalog.Optimization) {
 	p := func(format string, args ...any) { fmt.Fprintf(b, format+"\n", args...) }
 	p("")
@@ -166,7 +163,6 @@ func section(b *bytes.Buffer, o catalog.Optimization) {
 	}
 }
 
-// applies describes an applicability rule.
 func applies(a catalog.Applicability) string {
 	names := map[facts.Installation]string{
 		facts.InstallationClient:        "Windows client",
@@ -192,7 +188,6 @@ func applies(a catalog.Applicability) string {
 	return out
 }
 
-// profileName returns the profile column text.
 func profileName(p catalog.Profile) string {
 	if p == catalog.ProfileNone {
 		return "explicit include only"
@@ -200,7 +195,6 @@ func profileName(p catalog.Profile) string {
 	return string(p)
 }
 
-// yesNo returns "yes" or "no".
 func yesNo(v bool) string {
 	if v {
 		return "yes"
@@ -208,7 +202,6 @@ func yesNo(v bool) string {
 	return "no"
 }
 
-// anchor returns the GitHub heading anchor for an optimization ID.
 func anchor(id string) string {
 	return strings.ReplaceAll(id, ".", "")
 }

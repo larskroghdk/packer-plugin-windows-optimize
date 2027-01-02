@@ -20,24 +20,6 @@
 
 
 function Get-WOServiceStartType {
-    <#
-    .SYNOPSIS
-        Reads a service's start type from the registry.
-
-    .DESCRIPTION
-        Reads the Start and DelayedAutostart values under SYSTEM\CurrentControlSet\Services
-        and returns automatic, automatic_delayed, manual, disabled, boot or system. A service
-        that is not installed is reported as absent.
-
-    .PARAMETER Root
-        The open root key, normally from Get-WORegistryRoot.
-
-    .PARAMETER Name
-        The service name (not the display name).
-
-    .OUTPUTS
-        System.Management.Automation.PSCustomObject with present, type and data.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
@@ -64,21 +46,6 @@ function Get-WOServiceStartType {
 }
 
 function Set-WOServiceStartType {
-    <#
-    .SYNOPSIS
-        Changes a service's start type.
-
-    .DESCRIPTION
-        Runs sc.exe config with start= auto, delayed-auto, demand or disabled. The service
-        control manager applies the change at once and keeps the service running or stopped
-        as it is. Throws when the service does not exist or sc.exe fails.
-
-    .PARAMETER Name
-        The service name (not the display name).
-
-    .PARAMETER StartType
-        automatic, automatic_delayed, manual or disabled.
-    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]

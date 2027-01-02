@@ -1,8 +1,5 @@
 //go:build integration
 
-// Package integration runs the plugin with Packer against a real Windows VM.
-// See docs/testing.md for the environment variables and the authorization
-// that the changing phases require.
 package integration
 
 import (
@@ -28,9 +25,6 @@ type harness struct {
 	reports    string
 }
 
-// newHarness builds the plugin, installs it into a private plugin directory,
-// and reads the target from the environment. It skips the test when
-// WO_TEST_HOST is not set.
 func newHarness(t *testing.T) *harness {
 	host := os.Getenv("WO_TEST_HOST")
 	if host == "" {
@@ -60,12 +54,6 @@ func newHarness(t *testing.T) *harness {
 	return h
 }
 
-// command runs a command with the private plugin directory and fails the test
-// when it fails.
-//
-// Parameters:
-//   - env: Extra environment variables. The failure message prints args but
-//     never env, so secrets belong here.
 func (h *harness) command(env []string, name string, args ...string) {
 	h.t.Helper()
 	cmd := exec.Command(name, args...)
@@ -76,11 +64,6 @@ func (h *harness) command(env []string, name string, args ...string) {
 	}
 }
 
-// build runs the integration template and returns the report it wrote.
-//
-// Parameters:
-//   - name: Names the report file, for example "apply".
-//   - vars: Template variables in addition to the connection settings.
 func (h *harness) build(name string, vars map[string]string) *report.Report {
 	h.t.Helper()
 	path := filepath.Join(h.reports, name+".json")
@@ -106,8 +89,6 @@ func (h *harness) build(name string, vars map[string]string) *report.Report {
 	return &r
 }
 
-// checkpoint creates a Hyper-V checkpoint of WO_TEST_HYPERV_VM, when set, so
-// the changes made by the test can be undone outside the plugin.
 func checkpoint(t *testing.T) {
 	vm := os.Getenv("WO_TEST_HYPERV_VM")
 	if vm == "" {
@@ -122,7 +103,6 @@ func checkpoint(t *testing.T) {
 	t.Logf("created checkpoint %s of %s", name, vm)
 }
 
-// TestDryRun plans the vdi profile on the target without changing it.
 func TestDryRun(t *testing.T) {
 	h := newHarness(t)
 	r := h.build("dry-run", map[string]string{"profile": "vdi", "dry_run": "true"})
@@ -134,8 +114,6 @@ func TestDryRun(t *testing.T) {
 	}
 }
 
-// TestApplyIdempotentRollback applies a profile, applies it again, and rolls
-// it back. It changes the target and needs WO_TEST_ALLOW_CHANGES=yes.
 func TestApplyIdempotentRollback(t *testing.T) {
 	if os.Getenv("WO_TEST_ALLOW_CHANGES") != "yes" {
 		t.Skip("this test changes the target; set WO_TEST_ALLOW_CHANGES=yes for a disposable VM")
